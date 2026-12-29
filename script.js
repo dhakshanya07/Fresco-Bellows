@@ -27,6 +27,8 @@ const hearthSystem = {
     ["west", "center"],
     ["center", "east"],
   ],
+  ambientTemperature: 20,
+  coolingRate: 0.012,
   maxTemperature: 700,
 };
 const hearthValueElements = new Map(
@@ -474,32 +476,34 @@ function gameLoop(timestamp) {
 function updateBellows(deltaTime) {
   const bellows = gameState.bellows;
   const previousCompression = bellows.compression;
+  let compressionStroke = 0;
 
   if (bellows.isPumping) {
     const cycleDuration = 1.2;
     bellows.cycleTime = (bellows.cycleTime + deltaTime) % cycleDuration;
     bellows.compression = (1 - Math.cos((bellows.cycleTime / cycleDuration) * Math.PI * 2)) / 2;
 
-    const compressionStroke = Math.max(0, bellows.compression - previousCompression);
-    if (compressionStroke > 0) {
-      hearthSystem.hearths.forEach((hearth, index) => {
-        const airflow = 1 - index * 0.18;
-        hearth.temperature = Math.min(
-          hearthSystem.maxTemperature,
-          hearth.temperature + compressionStroke * 35 * airflow,
-        );
-      });
-    }
+    compressionStroke = Math.max(0, bellows.compression - previousCompression);
   } else {
     bellows.compression = Math.max(0, bellows.compression - deltaTime * 2.5);
   }
 
-  if (bellows.isPumping) {
-    hearthReadoutElapsed += deltaTime;
-    if (hearthReadoutElapsed >= 0.1) {
-      updateHearthReadouts();
-      hearthReadoutElapsed = 0;
-    }
+  hearthSystem.hearths.forEach((hearth, index) => {
+    const airflow = 1 - index * 0.18;
+    const heatGain = compressionStroke * 35 * airflow;
+    const heatLoss = Math.max(0, hearth.temperature - hearthSystem.ambientTemperature)
+      * hearthSystem.coolingRate
+      * deltaTime;
+    hearth.temperature = Math.max(
+      hearthSystem.ambientTemperature,
+      Math.min(hearthSystem.maxTemperature, hearth.temperature + heatGain - heatLoss),
+    );
+  });
+
+  hearthReadoutElapsed += deltaTime;
+  if (hearthReadoutElapsed >= 0.1) {
+    updateHearthReadouts();
+    hearthReadoutElapsed = 0;
   }
 }
 

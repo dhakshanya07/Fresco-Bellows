@@ -19,4 +19,6 @@ level 1, score 0, elapsed time 00:00, and 100% plaster supply; the HUD timer
 advances once per second. The restoration room includes a linked three-hearth
 network with individual starting temperatures of 360°C, 305°C, and 245°C.
 Each compression stroke raises heat through the network, with airflow tapering
-across connected hearths; releasing the control lets the bellows expand.
+across connected hearths. Hearths gradually cool toward the 20°C ambient
+temperature when they are not being heated; releasing the control lets the
+bellows expand.
