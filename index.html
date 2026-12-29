@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f1eb">
+    <title>Canvas Studio</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="app">
+      <header class="app-header">
+        <div>
+          <p class="eyebrow">A little space to make</p>
+          <h1>Canvas Studio</h1>
+        </div>
+        <button class="clear-button" id="clear-canvas" type="button">Clear canvas</button>
+      </header>
+
+      <section class="workspace" aria-label="Drawing workspace">
+        <div class="toolbar" aria-label="Drawing tools">
+          <label class="tool-control" for="brush-color">
+            <span>Brush color</span>
+            <input id="brush-color" type="color" value="#334e68">
+          </label>
+          <label class="tool-control size-control" for="brush-size">
+            <span>Brush size <output id="brush-size-value" for="brush-size">6</output></span>
+            <input id="brush-size" type="range" min="1" max="40" value="6">
+          </label>
+          <p class="hint">Click and drag to draw</p>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="drawing-canvas" aria-label="Drawing canvas">
+            Your browser does not support the HTML canvas element.
+          </canvas>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
