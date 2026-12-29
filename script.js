@@ -23,12 +23,14 @@ const nodePuzzleProgress = document.querySelector("#node-puzzle-progress");
 const selectedNodeValue = document.querySelector("#selected-node-value");
 const guidedPracticeMessage = document.querySelector("#guided-practice-message");
 const guidedPracticeTitle = document.querySelector("#guided-practice-title");
+const temperatureHoldValue = document.querySelector("#temperature-hold-value");
 
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
 const MAX_PIXEL_RATIO = 2;
 const GUIDED_PRESSURE_TARGET = 25;
 const LEVEL_TWO_DURATION = 60;
+const TEMPERATURE_HOLD_DURATION = 10;
 const hearthSystem = {
   hearths: [
     { id: "west", label: "Hearth I", x: 340, startingTemperature: 360, temperature: 360 },
@@ -161,7 +163,10 @@ const gameState = {
   elapsedTime: 0,
   levelTwoTimeRemaining: LEVEL_TWO_DURATION,
   levelTwoTimedOut: false,
+  levelTwoPuzzleComplete: false,
   levelTwoComplete: false,
+  temperatureHoldTime: 0,
+  areTemperaturesAtTarget: false,
   plasterDryness: 0,
   plasterPressure: 0,
   isRunning: false,
@@ -197,7 +202,10 @@ function initializeGameState() {
   gameState.elapsedTime = 0;
   gameState.levelTwoTimeRemaining = LEVEL_TWO_DURATION;
   gameState.levelTwoTimedOut = false;
+  gameState.levelTwoPuzzleComplete = false;
   gameState.levelTwoComplete = false;
+  gameState.temperatureHoldTime = 0;
+  gameState.areTemperaturesAtTarget = false;
   gameState.plasterDryness = 0;
   gameState.plasterPressure = 0;
   gameState.guidedPractice.active = true;
@@ -221,7 +229,9 @@ function initializeGameState() {
   plasterPressureValue.textContent = `${gameState.plasterPressure}%`;
   updateSelectedNodeReadout();
   updateGuidedPracticeMessage();
+  updateTemperatureHoldReadout();
   bellowsControl.setAttribute("aria-pressed", "false");
+  bellowsControl.disabled = false;
   bellowsStatus.textContent = "Resting";
   updateHearthReadouts();
   updateNodePuzzleProgress();
@@ -262,18 +272,33 @@ function updateNodePuzzleProgress() {
     return;
   }
 
-  if (gameState.level === 2 && !gameState.levelTwoComplete) {
+  if (gameState.level === 2 && !gameState.levelTwoPuzzleComplete) {
     if (gameState.levelTwoTimedOut && alignedNodes < activeNodes.length) {
       gameState.levelTwoTimedOut = false;
       updateGuidedPracticeMessage();
     }
-    if (alignedNodes === activeNodes.length) completeLevelTwo();
+    if (alignedNodes === activeNodes.length) completeLevelTwoPuzzle();
   }
 }
 
 function updateHearthReadouts() {
   for (const hearth of hearthSystem.hearths) {
     hearthValueElements.get(hearth.id).textContent = `${Math.round(hearth.temperature)}°C`;
+  }
+}
+
+function areHearthsAtTargetTemperature() {
+  return hearthSystem.hearths.every(
+    (hearth) => hearth.temperature >= hearth.startingTemperature,
+  );
+}
+
+function updateTemperatureHoldReadout() {
+  const holdText = gameState.levelTwoPuzzleComplete
+    ? `${gameState.temperatureHoldTime.toFixed(1)} / ${TEMPERATURE_HOLD_DURATION} s`
+    : "Locked";
+  if (temperatureHoldValue.textContent !== holdText) {
+    temperatureHoldValue.textContent = holdText;
   }
 }
 
@@ -312,12 +337,21 @@ function selectChargedNode(nodeId) {
 
 function updateGuidedPracticeMessage() {
   if (gameState.level === 2) {
-    guidedPracticeTitle.textContent = "Level 2 · Rapid rail puzzle";
     if (gameState.levelTwoComplete) {
-      guidedPracticeMessage.textContent = "Level 2 complete. All four nodes are aligned.";
+      guidedPracticeTitle.textContent = "Campaign complete";
+      guidedPracticeMessage.textContent = "Victory! All four nodes are aligned and the hearths held their target temperatures for 10 seconds.";
+    } else if (gameState.levelTwoPuzzleComplete) {
+      guidedPracticeTitle.textContent = "Level 2 · Hearth maintenance";
+      if (gameState.areTemperaturesAtTarget) {
+        guidedPracticeMessage.textContent = "All hearths are at target. Maintain all three temperatures for 10 consecutive seconds; progress resets if any hearth cools below target.";
+      } else {
+        guidedPracticeMessage.textContent = "Puzzle solved. Raise Hearth I to 360°C, Hearth II to 305°C, and Hearth III to 245°C, then maintain all three for 10 seconds.";
+      }
     } else if (gameState.levelTwoTimedOut) {
+      guidedPracticeTitle.textContent = "Level 2 · Rapid rail puzzle";
       guidedPracticeMessage.textContent = `Time expired. Level 2 has been reset; align all four nodes within ${LEVEL_TWO_DURATION} seconds.`;
     } else {
+      guidedPracticeTitle.textContent = "Level 2 · Rapid rail puzzle";
       guidedPracticeMessage.textContent = "Rapidly reposition all four nodes before the timer expires. Active pressure accelerates plaster drying.";
     }
     return;
@@ -351,7 +385,10 @@ function startLevelTwo() {
   gameState.elapsedTime = 0;
   gameState.levelTwoTimeRemaining = LEVEL_TWO_DURATION;
   gameState.levelTwoTimedOut = false;
+  gameState.levelTwoPuzzleComplete = false;
   gameState.levelTwoComplete = false;
+  gameState.temperatureHoldTime = 0;
+  gameState.areTemperaturesAtTarget = false;
   gameState.plasterDryness = 0;
   gameState.plasterPressure = 0;
   setBellowsPumping(false);
@@ -366,6 +403,8 @@ function startLevelTwo() {
   timerValue.textContent = formatTime(LEVEL_TWO_DURATION);
   plasterValue.textContent = getPlasterConditionText();
   plasterPressureValue.textContent = "0%";
+  updateTemperatureHoldReadout();
+  bellowsControl.disabled = false;
   updateHearthReadouts();
   selectChargedNode(getActiveNodes()[0].id);
   updateGuidedPracticeMessage();
@@ -376,7 +415,10 @@ function resetLevelTwoAfterTimeout() {
   setBellowsPumping(false);
   gameState.levelTwoTimeRemaining = LEVEL_TWO_DURATION;
   gameState.levelTwoTimedOut = false;
+  gameState.levelTwoPuzzleComplete = false;
   gameState.levelTwoComplete = false;
+  gameState.temperatureHoldTime = 0;
+  gameState.areTemperaturesAtTarget = false;
   gameState.plasterDryness = 0;
   gameState.plasterPressure = 0;
   gameState.bellows.compression = 0;
@@ -389,6 +431,8 @@ function resetLevelTwoAfterTimeout() {
   timerValue.textContent = formatTime(LEVEL_TWO_DURATION);
   plasterValue.textContent = getPlasterConditionText();
   plasterPressureValue.textContent = "0%";
+  updateTemperatureHoldReadout();
+  bellowsControl.disabled = false;
   updateHearthReadouts();
   selectChargedNode(getActiveNodes()[0].id);
   updateNodePuzzleProgress();
@@ -396,12 +440,40 @@ function resetLevelTwoAfterTimeout() {
   updateGuidedPracticeMessage();
 }
 
-function completeLevelTwo() {
+function completeLevelTwoPuzzle() {
+  if (gameState.levelTwoPuzzleComplete) return;
+
+  gameState.levelTwoPuzzleComplete = true;
+  gameState.temperatureHoldTime = 0;
+  gameState.areTemperaturesAtTarget = areHearthsAtTargetTemperature();
+  updateTemperatureHoldReadout();
+  updateGuidedPracticeMessage();
+}
+
+function completeCampaign() {
   if (gameState.levelTwoComplete) return;
 
   setBellowsPumping(false);
   gameState.levelTwoComplete = true;
+  bellowsControl.disabled = true;
   updateGuidedPracticeMessage();
+}
+
+function updateTemperatureMaintenance(deltaTime) {
+  const allAtTarget = areHearthsAtTargetTemperature();
+  gameState.temperatureHoldTime = allAtTarget
+    ? Math.min(TEMPERATURE_HOLD_DURATION, gameState.temperatureHoldTime + deltaTime)
+    : 0;
+
+  if (gameState.areTemperaturesAtTarget !== allAtTarget) {
+    gameState.areTemperaturesAtTarget = allAtTarget;
+    updateGuidedPracticeMessage();
+  }
+  updateTemperatureHoldReadout();
+
+  if (gameState.temperatureHoldTime >= TEMPERATURE_HOLD_DURATION) {
+    completeCampaign();
+  }
 }
 
 function drawBeam(context, x1, y1, x2, y2, width, color) {
@@ -816,7 +888,7 @@ function startDrawing(event) {
   const point = getGamePoint(event);
   const node = findChargedNode(point);
   if (node) {
-    if (gameState.levelTwoComplete) return;
+    if (gameState.levelTwoPuzzleComplete) return;
     selectChargedNode(node.id);
     chargedNodePuzzle.draggingNodeId = node.id;
     chargedNodePuzzle.dragOffset = { x: node.x - point.x, y: node.y - point.y };
@@ -851,7 +923,7 @@ function draw(event) {
 }
 
 function updateGame(deltaTime) {
-  if (!gameState.isRunning) return;
+  if (!gameState.isRunning || gameState.levelTwoComplete) return;
 
   updateBellows(deltaTime);
   if (gameState.guidedPractice.active) return;
@@ -859,6 +931,10 @@ function updateGame(deltaTime) {
   if (gameState.level === 2) {
     updatePlasterDrying(deltaTime);
     if (gameState.levelTwoComplete) return;
+    if (gameState.levelTwoPuzzleComplete) {
+      updateTemperatureMaintenance(deltaTime);
+      return;
+    }
 
     gameState.levelTwoTimeRemaining -= deltaTime;
     if (gameState.levelTwoTimeRemaining <= 0) {
@@ -1200,7 +1276,7 @@ function restartGame() {
 }
 
 function handleCanvasKeyDown(event) {
-  if (!gameState.isRunning || gameState.levelTwoComplete) return;
+  if (!gameState.isRunning || gameState.levelTwoPuzzleComplete) return;
 
   const key = event.key.toLowerCase();
   const nodeIndex = Number(key) - 1;
@@ -1243,7 +1319,7 @@ function handleGameKeyDown(event) {
 }
 
 function setBellowsPumping(isPumping) {
-  if (!gameState.isRunning) return;
+  if (!gameState.isRunning || gameState.levelTwoComplete) return;
 
   const wasPumping = gameState.bellows.isPumping;
   if (isPumping && !gameState.bellows.isPumping) {
@@ -1256,7 +1332,7 @@ function setBellowsPumping(isPumping) {
 }
 
 function startBellowsPump(event) {
-  if (event.button !== 0 || !gameState.isRunning) return;
+  if (event.button !== 0 || !gameState.isRunning || gameState.levelTwoComplete) return;
 
   bellowsControl.setPointerCapture(event.pointerId);
   setBellowsPumping(true);

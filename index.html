@@ -51,6 +51,10 @@
           <span class="status-label">Selected node</span>
           <output class="status-value" id="selected-node-value" aria-live="polite">None</output>
         </div>
+        <div class="status-item">
+          <span class="status-label">Hearth hold</span>
+          <output class="status-value" id="temperature-hold-value" aria-live="off">Locked</output>
+        </div>
       </section>
 
       <section class="hearth-status" aria-label="Linked hearth temperatures">
@@ -110,6 +114,7 @@
             <li>Click a charged node to select it, then drag it to reposition it. You can also select nodes with keys 1–4 and move them using arrow keys or WASD. Same-charge nodes cannot share a rail.</li>
             <li>In guided Level 1, hold the bellows control (or Space while it is focused) until pressure reaches 25%, then release. The timer and plaster drying wait while you practice.</li>
             <li>Align all three Level 1 nodes to unlock Level 2. Reposition four nodes within 60 seconds; timeout resets the Level 2 puzzle.</li>
+            <li>After the Level 2 puzzle, keep Hearth I at 360°C, Hearth II at 305°C, and Hearth III at 245°C for 10 seconds to win. Any hearth falling below target resets hold progress.</li>
             <li>Plaster dries over time; hotter hearths and bellows pressure accelerate drying and make node placement less forgiving.</li>
             <li>Press P to pause or resume, and R to restart.</li>
             <li>Use <strong>Clear canvas</strong> to remove your marks and begin again.</li>

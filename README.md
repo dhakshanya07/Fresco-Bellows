@@ -47,3 +47,5 @@ Level 1 begins with guided bellows practice: build 25% pressure and release
 before the timer and plaster drying begin. Align all three nodes to unlock
 Level 2, which adds a fourth node and a 60-second countdown. Pressure and
 drying stay active during Level 2; timeout resets its puzzle and conditions.
+After aligning the nodes, keep Hearth I at 360°C, Hearth II at 305°C, and
+Hearth III at 245°C for 10 consecutive seconds to complete the campaign.
