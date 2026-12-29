@@ -25,4 +25,6 @@ temperature when they are not being heated; releasing the control lets the
 bellows expand. The charged-node puzzle has three colored nodes and seventeen
 connected scaffold rail sockets, including a bridge between the two scaffold
 frames. Nodes snap to reachable, unoccupied sockets, and matching their colored
-targets updates the aligned-node counter.
+targets updates the aligned-node counter. Drag collision detection prevents
+node overlap, while nodes with the same charge cannot occupy one rail segment;
+opposite charges can share a segment on separate sockets.

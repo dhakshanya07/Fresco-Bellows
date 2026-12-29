@@ -34,23 +34,23 @@ const hearthSystem = {
 };
 const chargedNodePuzzle = {
   rails: [
-    { id: "left-upper-inner", x: 250, y: 216 },
-    { id: "left-upper-outer", x: 322, y: 216 },
-    { id: "left-middle-inner", x: 250, y: 288 },
-    { id: "left-middle-outer", x: 322, y: 288 },
-    { id: "left-lower-inner", x: 250, y: 360 },
-    { id: "left-lower-outer", x: 322, y: 360 },
-    { id: "right-upper-inner", x: 638, y: 216 },
-    { id: "right-upper-outer", x: 710, y: 216 },
-    { id: "right-middle-inner", x: 638, y: 288 },
-    { id: "right-middle-outer", x: 710, y: 288 },
-    { id: "right-lower-inner", x: 638, y: 360 },
-    { id: "right-lower-outer", x: 710, y: 360 },
-    { id: "bridge-west", x: 322, y: 424 },
-    { id: "bridge-west-middle", x: 394, y: 424 },
-    { id: "bridge-center", x: 480, y: 424 },
-    { id: "bridge-east-middle", x: 566, y: 424 },
-    { id: "bridge-east", x: 638, y: 424 },
+    { id: "left-upper-inner", segmentId: "left-upper", x: 250, y: 216 },
+    { id: "left-upper-outer", segmentId: "left-upper", x: 322, y: 216 },
+    { id: "left-middle-inner", segmentId: "left-middle", x: 250, y: 288 },
+    { id: "left-middle-outer", segmentId: "left-middle", x: 322, y: 288 },
+    { id: "left-lower-inner", segmentId: "left-lower", x: 250, y: 360 },
+    { id: "left-lower-outer", segmentId: "left-lower", x: 322, y: 360 },
+    { id: "right-upper-inner", segmentId: "right-upper", x: 638, y: 216 },
+    { id: "right-upper-outer", segmentId: "right-upper", x: 710, y: 216 },
+    { id: "right-middle-inner", segmentId: "right-middle", x: 638, y: 288 },
+    { id: "right-middle-outer", segmentId: "right-middle", x: 710, y: 288 },
+    { id: "right-lower-inner", segmentId: "right-lower", x: 638, y: 360 },
+    { id: "right-lower-outer", segmentId: "right-lower", x: 710, y: 360 },
+    { id: "bridge-west", segmentId: "cross-bridge", x: 322, y: 424 },
+    { id: "bridge-west-middle", segmentId: "cross-bridge", x: 394, y: 424 },
+    { id: "bridge-center", segmentId: "cross-bridge", x: 480, y: 424 },
+    { id: "bridge-east-middle", segmentId: "cross-bridge", x: 566, y: 424 },
+    { id: "bridge-east", segmentId: "cross-bridge", x: 638, y: 424 },
   ],
   connections: [
     ["left-upper-inner", "left-upper-outer"],
@@ -78,6 +78,7 @@ const chargedNodePuzzle = {
     {
       id: "amber",
       color: "#f5ad3d",
+      charge: 1,
       railId: "left-upper-inner",
       targetRailId: "right-upper-inner",
       x: 250,
@@ -86,6 +87,7 @@ const chargedNodePuzzle = {
     {
       id: "azure",
       color: "#42d9d0",
+      charge: -1,
       railId: "right-middle-outer",
       targetRailId: "left-middle-outer",
       x: 710,
@@ -94,6 +96,7 @@ const chargedNodePuzzle = {
     {
       id: "violet",
       color: "#ba82f6",
+      charge: 1,
       railId: "left-lower-inner",
       targetRailId: "right-lower-outer",
       x: 250,
@@ -101,6 +104,7 @@ const chargedNodePuzzle = {
     },
   ],
   snapDistance: 34,
+  collisionDistance: 26,
   draggingNodeId: null,
   dragOffset: { x: 0, y: 0 },
 };
@@ -354,6 +358,10 @@ function drawChargedNodes(context) {
     context.closePath();
     context.fillStyle = "#fff8e9";
     context.fill();
+    context.font = "bold 10px Segoe UI, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(node.charge > 0 ? "+" : "-", node.x, node.y + 19);
     context.restore();
   }
 }
@@ -577,11 +585,7 @@ function startDrawing(event) {
 function draw(event) {
   const point = getGamePoint(event);
   if (chargedNodePuzzle.draggingNodeId) {
-    const node = chargedNodePuzzle.nodes.find(
-      (item) => item.id === chargedNodePuzzle.draggingNodeId,
-    );
-    node.x = point.x + chargedNodePuzzle.dragOffset.x;
-    node.y = point.y + chargedNodePuzzle.dragOffset.y;
+    moveDraggedNode(point);
     return;
   }
   if (!isDrawing) {
@@ -687,14 +691,27 @@ function findAvailableRail(point, nodeId) {
   let closestDistance = chargedNodePuzzle.snapDistance;
   const node = chargedNodePuzzle.nodes.find((item) => item.id === nodeId);
   const reachableRails = findReachableRails(node.railId);
+  const railsById = new Map(
+    chargedNodePuzzle.rails.map((rail) => [rail.id, rail]),
+  );
 
   for (const rail of chargedNodePuzzle.rails) {
     if (!reachableRails.has(rail.id)) continue;
 
+    const conflictsWithNode = chargedNodePuzzle.nodes.some((otherNode) => {
+      if (otherNode.id === nodeId) return false;
+
+      const otherRail = railsById.get(otherNode.railId);
+      const sameChargeOnSegment = otherNode.charge === node.charge
+        && otherRail.segmentId === rail.segmentId;
+      const nodeCollision = Math.hypot(rail.x - otherNode.x, rail.y - otherNode.y)
+        < chargedNodePuzzle.collisionDistance;
+      return sameChargeOnSegment || nodeCollision;
+    });
     const isOccupied = chargedNodePuzzle.nodes.some(
-      (node) => node.id !== nodeId && node.railId === rail.id,
+      (otherNode) => otherNode.id !== nodeId && otherNode.railId === rail.id,
     );
-    if (isOccupied) continue;
+    if (isOccupied || conflictsWithNode) continue;
 
     const distance = Math.hypot(point.x - rail.x, point.y - rail.y);
     if (distance <= closestDistance) {
@@ -728,16 +745,30 @@ function findReachableRails(startRailId) {
   return reachableRails;
 }
 
+function moveDraggedNode(point) {
+  const node = chargedNodePuzzle.nodes.find(
+    (item) => item.id === chargedNodePuzzle.draggingNodeId,
+  );
+  const nextX = point.x + chargedNodePuzzle.dragOffset.x;
+  const nextY = point.y + chargedNodePuzzle.dragOffset.y;
+  const collides = chargedNodePuzzle.nodes.some((otherNode) => {
+    if (otherNode.id === node.id) return false;
+    return Math.hypot(nextX - otherNode.x, nextY - otherNode.y)
+      < chargedNodePuzzle.collisionDistance;
+  });
+
+  if (!collides) {
+    node.x = nextX;
+    node.y = nextY;
+  }
+}
+
 function stopDrawing(event) {
   if (chargedNodePuzzle.draggingNodeId) {
     const node = chargedNodePuzzle.nodes.find(
       (item) => item.id === chargedNodePuzzle.draggingNodeId,
     );
-    if (event.type === "pointerup") {
-      const point = getGamePoint(event);
-      node.x = point.x + chargedNodePuzzle.dragOffset.x;
-      node.y = point.y + chargedNodePuzzle.dragOffset.y;
-    }
+    if (event.type === "pointerup") moveDraggedNode(getGamePoint(event));
 
     const rail = event.type === "pointerup"
       ? findAvailableRail({ x: node.x, y: node.y }, node.id)
