@@ -6,7 +6,8 @@ A lightweight browser drawing game built with plain HTML, CSS, and JavaScript.
 
 Open `index.html` in a modern browser and select **Play** on the start screen.
 Choose a brush color and size, then click and drag on the canvas to draw. Use
-**Clear canvas** to start over.
+**Clear canvas** to start over. Press and hold the bellows control to animate
+the pump and send heat into the linked hearth network.
 
 The game uses a 960 × 540 logical canvas that scales responsively to a 16:9
 display area. Its backing resolution accounts for high-density displays (up to
@@ -17,3 +18,5 @@ walls, timber scaffolding, and a stone floor. The initial gameplay state is
 level 1, score 0, elapsed time 00:00, and 100% plaster supply; the HUD timer
 advances once per second. The restoration room includes a linked three-hearth
 network with individual starting temperatures of 360°C, 305°C, and 245°C.
+Each compression stroke raises heat through the network, with airflow tapering
+across connected hearths; releasing the control lets the bellows expand.

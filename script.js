@@ -4,6 +4,8 @@ const colorInput = document.querySelector("#brush-color");
 const sizeInput = document.querySelector("#brush-size");
 const sizeValue = document.querySelector("#brush-size-value");
 const clearButton = document.querySelector("#clear-canvas");
+const bellowsControl = document.querySelector("#bellows-control");
+const bellowsStatus = document.querySelector("#bellows-status");
 const gameApp = document.querySelector("#game-app");
 const startScreen = document.querySelector("#start-screen");
 const playButton = document.querySelector("#play-button");
@@ -25,6 +27,7 @@ const hearthSystem = {
     ["west", "center"],
     ["center", "east"],
   ],
+  maxTemperature: 700,
 };
 const hearthValueElements = new Map(
   hearthSystem.hearths.map((hearth) => [
@@ -46,12 +49,18 @@ const gameState = {
   elapsedTime: 0,
   plaster: 100,
   isRunning: false,
+  bellows: {
+    isPumping: false,
+    compression: 0,
+    cycleTime: 0,
+  },
 };
 
 let isDrawing = false;
 let previousPoint = null;
 let lastFrameTime = 0;
 let displayedElapsedSeconds = -1;
+let hearthReadoutElapsed = 0;
 
 function formatTime(totalSeconds) {
   const minutes = Math.floor(totalSeconds / 60);
@@ -64,8 +73,12 @@ function initializeGameState() {
   scoreValue.textContent = gameState.score;
   timerValue.textContent = formatTime(0);
   plasterValue.textContent = `${gameState.plaster}%`;
+  updateHearthReadouts();
+}
+
+function updateHearthReadouts() {
   for (const hearth of hearthSystem.hearths) {
-    hearthValueElements.get(hearth.id).textContent = `${hearth.temperature}°C`;
+    hearthValueElements.get(hearth.id).textContent = `${Math.round(hearth.temperature)}°C`;
   }
 }
 
@@ -113,7 +126,7 @@ function drawHearthNetwork(context) {
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillStyle = "#4c3826";
-    context.fillText(`${hearth.label} ${hearth.temperature}°C`, x, 466);
+    context.fillText(`${hearth.label} ${Math.round(hearth.temperature)}°C`, x, 466);
 
     context.fillStyle = "#9c5538";
     context.fillRect(x - 37, 483, 74, 39);
@@ -147,6 +160,64 @@ function drawHearthNetwork(context) {
     context.quadraticCurveTo(x + 6, 514, x + 4, 519);
     context.closePath();
     context.fillStyle = "#f5cf72";
+    context.fill();
+  }
+}
+
+function drawBellows(context, compression) {
+  const leftPlate = 91;
+  const rightPlate = 170 - compression * 35;
+  const bodyLeft = leftPlate + 12;
+  const bodyRight = rightPlate - 8;
+  const bodyWidth = bodyRight - bodyLeft;
+
+  drawBeam(context, rightPlate + 8, 505, 301, 505, 10, "#674b33");
+  drawBeam(context, rightPlate + 8, 503, 301, 503, 4, "#d1a16a");
+
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.font = "bold 10px Segoe UI, sans-serif";
+  context.fillStyle = "#5c432d";
+  context.fillText("BELLOWS", 132, 454);
+
+  context.fillStyle = "#6b4c32";
+  context.fillRect(leftPlate - 4, 472, 10, 48);
+  context.fillRect(rightPlate - 4, 472, 10, 48);
+  context.fillStyle = "#b98350";
+  context.fillRect(leftPlate - 7, 469, 16, 5);
+  context.fillRect(rightPlate - 7, 469, 16, 5);
+
+  const bodyGradient = context.createLinearGradient(0, 476, 0, 514);
+  bodyGradient.addColorStop(0, "#bd7950");
+  bodyGradient.addColorStop(1, "#874b34");
+  context.beginPath();
+  context.moveTo(bodyLeft, 476);
+  context.lineTo(bodyRight, 476);
+  context.lineTo(bodyRight, 514);
+  context.lineTo(bodyLeft, 514);
+  context.closePath();
+  context.fillStyle = bodyGradient;
+  context.fill();
+  context.strokeStyle = "#5a3b2b";
+  context.lineWidth = 2;
+  context.stroke();
+
+  for (let fold = 1; fold < 6; fold += 1) {
+    const foldX = bodyLeft + (bodyWidth * fold) / 6;
+    const foldOffset = fold % 2 ? -3 : 3;
+    drawBeam(context, foldX + foldOffset, 478, foldX - foldOffset, 512, 2, "#5f3d2c");
+    drawBeam(context, foldX + foldOffset + 2, 479, foldX - foldOffset + 2, 511, 1, "#dfa06b");
+  }
+
+  context.fillStyle = "#725139";
+  context.fillRect(leftPlate - 9, 517, rightPlate - leftPlate + 22, 7);
+  context.fillStyle = "#d1a16a";
+  context.fillRect(leftPlate - 4, 518, rightPlate - leftPlate + 12, 2);
+
+  context.fillStyle = "#e3c18d";
+  for (const x of [leftPlate, rightPlate]) {
+    context.beginPath();
+    context.arc(x + 1, 495, 2, 0, Math.PI * 2);
     context.fill();
   }
 }
@@ -317,7 +388,6 @@ function drawRenaissanceEnvironment(context) {
     context.arc(x, y, radius, 0, Math.PI * 2);
     context.fill();
   }
-  drawHearthNetwork(context);
 }
 
 function resizeCanvas() {
@@ -366,6 +436,7 @@ function updateGame(deltaTime) {
   if (!gameState.isRunning) return;
 
   gameState.elapsedTime += deltaTime;
+  updateBellows(deltaTime);
   const elapsedSeconds = Math.floor(gameState.elapsedTime);
   if (elapsedSeconds !== displayedElapsedSeconds) {
     timerValue.textContent = formatTime(elapsedSeconds);
@@ -384,6 +455,8 @@ function renderGame() {
   );
   context.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   context.drawImage(environmentLayer, 0, 0);
+  drawBellows(context, gameState.bellows.compression);
+  drawHearthNetwork(context);
   context.drawImage(drawingLayer, 0, 0);
 }
 
@@ -398,6 +471,38 @@ function gameLoop(timestamp) {
   window.requestAnimationFrame(gameLoop);
 }
 
+function updateBellows(deltaTime) {
+  const bellows = gameState.bellows;
+  const previousCompression = bellows.compression;
+
+  if (bellows.isPumping) {
+    const cycleDuration = 1.2;
+    bellows.cycleTime = (bellows.cycleTime + deltaTime) % cycleDuration;
+    bellows.compression = (1 - Math.cos((bellows.cycleTime / cycleDuration) * Math.PI * 2)) / 2;
+
+    const compressionStroke = Math.max(0, bellows.compression - previousCompression);
+    if (compressionStroke > 0) {
+      hearthSystem.hearths.forEach((hearth, index) => {
+        const airflow = 1 - index * 0.18;
+        hearth.temperature = Math.min(
+          hearthSystem.maxTemperature,
+          hearth.temperature + compressionStroke * 35 * airflow,
+        );
+      });
+    }
+  } else {
+    bellows.compression = Math.max(0, bellows.compression - deltaTime * 2.5);
+  }
+
+  if (bellows.isPumping) {
+    hearthReadoutElapsed += deltaTime;
+    if (hearthReadoutElapsed >= 0.1) {
+      updateHearthReadouts();
+      hearthReadoutElapsed = 0;
+    }
+  }
+}
+
 function stopDrawing() {
   isDrawing = false;
   previousPoint = null;
@@ -407,7 +512,40 @@ function startGame() {
   gameState.isRunning = true;
   startScreen.hidden = true;
   gameApp.inert = false;
-  canvas.focus();
+  bellowsControl.focus();
+}
+
+function setBellowsPumping(isPumping) {
+  if (!gameState.isRunning) return;
+
+  if (isPumping && !gameState.bellows.isPumping) {
+    gameState.bellows.cycleTime = 0;
+  }
+  gameState.bellows.isPumping = isPumping;
+  bellowsControl.setAttribute("aria-pressed", String(isPumping));
+  bellowsStatus.textContent = isPumping ? "Pumping" : "Resting";
+}
+
+function startBellowsPump(event) {
+  if (event.button !== 0 || !gameState.isRunning) return;
+
+  bellowsControl.setPointerCapture(event.pointerId);
+  setBellowsPumping(true);
+  event.preventDefault();
+}
+
+function handleBellowsKeyDown(event) {
+  if ((event.code === "Space" || event.code === "Enter") && !event.repeat) {
+    event.preventDefault();
+    setBellowsPumping(true);
+  }
+}
+
+function handleBellowsKeyUp(event) {
+  if (event.code === "Space" || event.code === "Enter") {
+    event.preventDefault();
+    setBellowsPumping(false);
+  }
 }
 
 sizeInput.addEventListener("input", () => {
@@ -420,6 +558,13 @@ canvas.addEventListener("pointermove", draw);
 canvas.addEventListener("pointerup", stopDrawing);
 canvas.addEventListener("pointercancel", stopDrawing);
 playButton.addEventListener("click", startGame);
+bellowsControl.addEventListener("pointerdown", startBellowsPump);
+bellowsControl.addEventListener("pointerup", () => setBellowsPumping(false));
+bellowsControl.addEventListener("pointercancel", () => setBellowsPumping(false));
+bellowsControl.addEventListener("lostpointercapture", () => setBellowsPumping(false));
+bellowsControl.addEventListener("keydown", handleBellowsKeyDown);
+bellowsControl.addEventListener("keyup", handleBellowsKeyUp);
+window.addEventListener("blur", () => setBellowsPumping(false));
 clearButton.addEventListener("click", () => {
   drawingContext.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 });

@@ -62,6 +62,10 @@
             <span>Brush size <output id="brush-size-value" for="brush-size">6</output></span>
             <input id="brush-size" type="range" min="1" max="40" value="6">
           </label>
+          <button class="bellows-control" id="bellows-control" type="button" aria-pressed="false" aria-label="Hold to pump the linked hearth bellows">
+            <span>Hold to pump</span>
+            <output class="bellows-status" id="bellows-status">Resting</output>
+          </button>
           <p class="hint">Click and drag to draw</p>
         </div>
         <div class="canvas-wrap">
@@ -82,6 +86,7 @@
           <ul>
             <li>Choose your brush color and size from the toolbar.</li>
             <li>Click and drag across the scene to paint.</li>
+            <li>Press and hold the bellows control to feed heat into the linked hearths.</li>
             <li>Use <strong>Clear canvas</strong> to remove your marks and begin again.</li>
           </ul>
         </div>
