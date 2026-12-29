@@ -22,6 +22,7 @@ network with individual starting temperatures of 360°C, 305°C, and 245°C.
 Each compression stroke raises heat through the network, with airflow tapering
 across connected hearths. Hearths gradually cool toward the 20°C ambient
 temperature when they are not being heated; releasing the control lets the
-bellows expand. The charged-node puzzle has three colored nodes and twelve
-valid scaffold rail sockets; nodes snap to unoccupied sockets, and matching
-their colored targets updates the aligned-node counter.
+bellows expand. The charged-node puzzle has three colored nodes and seventeen
+connected scaffold rail sockets, including a bridge between the two scaffold
+frames. Nodes snap to reachable, unoccupied sockets, and matching their colored
+targets updates the aligned-node counter.

@@ -46,6 +46,33 @@ const chargedNodePuzzle = {
     { id: "right-middle-outer", x: 710, y: 288 },
     { id: "right-lower-inner", x: 638, y: 360 },
     { id: "right-lower-outer", x: 710, y: 360 },
+    { id: "bridge-west", x: 322, y: 424 },
+    { id: "bridge-west-middle", x: 394, y: 424 },
+    { id: "bridge-center", x: 480, y: 424 },
+    { id: "bridge-east-middle", x: 566, y: 424 },
+    { id: "bridge-east", x: 638, y: 424 },
+  ],
+  connections: [
+    ["left-upper-inner", "left-upper-outer"],
+    ["left-middle-inner", "left-middle-outer"],
+    ["left-lower-inner", "left-lower-outer"],
+    ["left-upper-inner", "left-middle-inner"],
+    ["left-middle-inner", "left-lower-inner"],
+    ["left-upper-outer", "left-middle-outer"],
+    ["left-middle-outer", "left-lower-outer"],
+    ["right-upper-inner", "right-upper-outer"],
+    ["right-middle-inner", "right-middle-outer"],
+    ["right-lower-inner", "right-lower-outer"],
+    ["right-upper-inner", "right-middle-inner"],
+    ["right-middle-inner", "right-lower-inner"],
+    ["right-upper-outer", "right-middle-outer"],
+    ["right-middle-outer", "right-lower-outer"],
+    ["left-lower-outer", "bridge-west"],
+    ["bridge-west", "bridge-west-middle"],
+    ["bridge-west-middle", "bridge-center"],
+    ["bridge-center", "bridge-east-middle"],
+    ["bridge-east-middle", "bridge-east"],
+    ["bridge-east", "right-lower-inner"],
   ],
   nodes: [
     {
@@ -331,6 +358,18 @@ function drawChargedNodes(context) {
   }
 }
 
+function drawChargedRailNetwork(context) {
+  const railsById = new Map(
+    chargedNodePuzzle.rails.map((rail) => [rail.id, rail]),
+  );
+  for (const [firstId, secondId] of chargedNodePuzzle.connections) {
+    const firstRail = railsById.get(firstId);
+    const secondRail = railsById.get(secondId);
+    drawBeam(context, firstRail.x, firstRail.y, secondRail.x, secondRail.y, 6, "#594b3d");
+    drawBeam(context, firstRail.x, firstRail.y - 1, secondRail.x, secondRail.y - 1, 2, "#d5b16d");
+  }
+}
+
 function drawRenaissanceEnvironment(context) {
   const wallGradient = context.createLinearGradient(0, 0, 0, GAME_HEIGHT);
   wallGradient.addColorStop(0, "#eee3cf");
@@ -497,6 +536,7 @@ function drawRenaissanceEnvironment(context) {
     context.arc(x, y, radius, 0, Math.PI * 2);
     context.fill();
   }
+  drawChargedRailNetwork(context);
 }
 
 function resizeCanvas() {
@@ -645,8 +685,12 @@ function findChargedNode(point) {
 function findAvailableRail(point, nodeId) {
   let closestRail = null;
   let closestDistance = chargedNodePuzzle.snapDistance;
+  const node = chargedNodePuzzle.nodes.find((item) => item.id === nodeId);
+  const reachableRails = findReachableRails(node.railId);
 
   for (const rail of chargedNodePuzzle.rails) {
+    if (!reachableRails.has(rail.id)) continue;
+
     const isOccupied = chargedNodePuzzle.nodes.some(
       (node) => node.id !== nodeId && node.railId === rail.id,
     );
@@ -660,6 +704,28 @@ function findAvailableRail(point, nodeId) {
   }
 
   return closestRail;
+}
+
+function findReachableRails(startRailId) {
+  const reachableRails = new Set([startRailId]);
+  const pendingRails = [startRailId];
+
+  while (pendingRails.length > 0) {
+    const currentRailId = pendingRails.shift();
+    for (const [firstId, secondId] of chargedNodePuzzle.connections) {
+      const neighborId = firstId === currentRailId
+        ? secondId
+        : secondId === currentRailId
+          ? firstId
+          : null;
+      if (neighborId && !reachableRails.has(neighborId)) {
+        reachableRails.add(neighborId);
+        pendingRails.push(neighborId);
+      }
+    }
+  }
+
+  return reachableRails;
 }
 
 function stopDrawing(event) {
