@@ -25,6 +25,8 @@ const guidedPracticeMessage = document.querySelector("#guided-practice-message")
 const guidedPracticeTitle = document.querySelector("#guided-practice-title");
 const temperatureHoldValue = document.querySelector("#temperature-hold-value");
 const plasterSupplyValue = document.querySelector("#plaster-supply-value");
+const soundToggle = document.querySelector("#sound-toggle");
+const gameFeedback = document.querySelector("#game-feedback");
 const gameOverScreen = document.querySelector("#game-over-screen");
 const gameOverMessage = document.querySelector("#game-over-message");
 const gameOverRestartButton = document.querySelector("#game-over-restart");
@@ -206,6 +208,32 @@ const gameState = {
   },
 };
 
+const backgroundChords = [
+  [130.81, 164.81, 196],
+  [174.61, 220, 261.63],
+  [146.83, 196, 220],
+  [130.81, 164.81, 196],
+];
+const soundCues = {
+  start: [[523.25, 0, 0.16, 0.07], [659.25, 0.1, 0.24, 0.06]],
+  pump: [[110, 0, 0.1, 0.11, "triangle"], [164.81, 0.06, 0.13, 0.07]],
+  release: [[220, 0, 0.15, 0.055]],
+  practice: [[392, 0, 0.14, 0.055], [523.25, 0.12, 0.2, 0.05]],
+  node: [[493.88, 0, 0.08, 0.045], [659.25, 0.06, 0.11, 0.04]],
+  level: [[392, 0, 0.16, 0.07], [523.25, 0.12, 0.18, 0.065], [659.25, 0.24, 0.26, 0.06]],
+  puzzle: [[523.25, 0, 0.16, 0.07], [659.25, 0.12, 0.18, 0.07], [783.99, 0.24, 0.28, 0.065]],
+  victory: [[523.25, 0, 0.18, 0.075], [659.25, 0.14, 0.2, 0.07], [783.99, 0.28, 0.22, 0.07], [1046.5, 0.44, 0.4, 0.065]],
+  gameOver: [[392, 0, 0.16, 0.065], [329.63, 0.15, 0.18, 0.06], [261.63, 0.3, 0.3, 0.055]],
+  pause: [[349.23, 0, 0.13, 0.055]],
+  resume: [[440, 0, 0.14, 0.055]],
+  restart: [[392, 0, 0.12, 0.05], [523.25, 0.1, 0.15, 0.05]],
+};
+let audioContext = null;
+let audioMasterGain = null;
+let musicTimer = null;
+let musicChordIndex = 0;
+let soundEnabled = true;
+let feedbackTimeoutId = null;
 let isDrawing = false;
 let previousPoint = null;
 let lastFrameTime = 0;
@@ -216,6 +244,170 @@ function formatTime(totalSeconds) {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function showFeedback(message, duration = 2400) {
+  gameFeedback.textContent = message;
+  gameFeedback.classList.add("is-visible");
+  if (feedbackTimeoutId !== null) window.clearTimeout(feedbackTimeoutId);
+  feedbackTimeoutId = window.setTimeout(() => {
+    gameFeedback.classList.remove("is-visible");
+    feedbackTimeoutId = null;
+  }, duration);
+}
+
+function updateSoundToggle() {
+  soundToggle.textContent = soundEnabled ? "Sound: On" : "Sound: Off";
+  soundToggle.setAttribute("aria-pressed", String(soundEnabled));
+  soundToggle.setAttribute(
+    "aria-label",
+    soundEnabled ? "Mute background music and sound effects" : "Enable background music and sound effects",
+  );
+}
+
+function getAudioContext() {
+  if (audioContext) return audioContext;
+  if (typeof window.AudioContext !== "function") return null;
+
+  try {
+    audioContext = new window.AudioContext();
+  } catch {
+    soundEnabled = false;
+    soundToggle.disabled = true;
+    soundToggle.textContent = "Sound unavailable";
+    soundToggle.setAttribute("aria-pressed", "false");
+    soundToggle.setAttribute("aria-label", "Audio could not be initialized");
+    return null;
+  }
+  audioMasterGain = audioContext.createGain();
+  audioMasterGain.gain.setValueAtTime(0, audioContext.currentTime);
+  audioMasterGain.connect(audioContext.destination);
+  return audioContext;
+}
+
+function setAudioVolume(volume) {
+  if (!audioMasterGain) return;
+
+  const now = audioContext.currentTime;
+  audioMasterGain.gain.cancelScheduledValues(now);
+  audioMasterGain.gain.setTargetAtTime(volume, now, 0.12);
+}
+
+function playTone(frequency, delay, duration, volume, waveform = "sine") {
+  if (!soundEnabled || !audioContext || audioContext.state !== "running") return;
+
+  const startsAt = audioContext.currentTime + delay;
+  const oscillator = audioContext.createOscillator();
+  const envelope = audioContext.createGain();
+  oscillator.type = waveform;
+  oscillator.frequency.setValueAtTime(frequency, startsAt);
+  envelope.gain.setValueAtTime(0.0001, startsAt);
+  envelope.gain.exponentialRampToValueAtTime(volume, startsAt + 0.025);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startsAt + duration);
+  oscillator.connect(envelope);
+  envelope.connect(audioMasterGain);
+  oscillator.start(startsAt);
+  oscillator.stop(startsAt + duration + 0.02);
+}
+
+function playSoundEffect(name) {
+  const cue = soundCues[name];
+  if (!cue) return;
+  for (const [frequency, delay, duration, volume, waveform] of cue) {
+    playTone(frequency, delay, duration, volume, waveform);
+  }
+}
+
+function scheduleMusicChord() {
+  if (!soundEnabled || !audioContext || audioContext.state !== "running") return;
+
+  const chord = backgroundChords[musicChordIndex];
+  musicChordIndex = (musicChordIndex + 1) % backgroundChords.length;
+  const chordStart = audioContext.currentTime + 0.03;
+  for (let note = 0; note < chord.length; note += 1) {
+    const oscillator = audioContext.createOscillator();
+    const envelope = audioContext.createGain();
+    const startsAt = chordStart + note * 0.035;
+    const endsAt = startsAt + 2.75;
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(chord[note], startsAt);
+    envelope.gain.setValueAtTime(0.0001, startsAt);
+    envelope.gain.exponentialRampToValueAtTime(0.018, startsAt + 0.4);
+    envelope.gain.setValueAtTime(0.018, endsAt - 0.5);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, endsAt);
+    oscillator.connect(envelope);
+    envelope.connect(audioMasterGain);
+    oscillator.start(startsAt);
+    oscillator.stop(endsAt + 0.02);
+  }
+}
+
+function startBackgroundMusic() {
+  if (musicTimer !== null) return;
+  scheduleMusicChord();
+  musicTimer = window.setInterval(scheduleMusicChord, 2800);
+}
+
+function stopBackgroundMusic() {
+  if (musicTimer === null) return;
+  window.clearInterval(musicTimer);
+  musicTimer = null;
+}
+
+function startAudio() {
+  if (!soundEnabled) return;
+
+  const audio = getAudioContext();
+  if (!audio) {
+    showFeedback("Audio is unavailable. Gameplay can continue without sound.");
+    return;
+  }
+
+  const beginPlayback = () => {
+    if (!soundEnabled) return;
+    setAudioVolume(0.58);
+    startBackgroundMusic();
+    playSoundEffect("start");
+  };
+  if (audio.state === "running") {
+    beginPlayback();
+    return;
+  }
+
+  audio.resume().then(beginPlayback, () => {
+    if (soundEnabled) {
+      soundEnabled = false;
+      updateSoundToggle();
+      stopBackgroundMusic();
+      setAudioVolume(0);
+      showFeedback("Audio could not start. Use Sound to retry.");
+    }
+  });
+}
+
+function toggleAudio() {
+  soundEnabled = !soundEnabled;
+  updateSoundToggle();
+  if (soundEnabled) {
+    startAudio();
+    showFeedback("Music and sound effects enabled.");
+  } else {
+    stopBackgroundMusic();
+    setAudioVolume(0);
+    showFeedback("Music and sound effects muted.");
+  }
+}
+
+function initializeAudioControl() {
+  if (typeof window.AudioContext !== "function") {
+    soundEnabled = false;
+    soundToggle.disabled = true;
+    soundToggle.textContent = "Sound unavailable";
+    soundToggle.setAttribute("aria-pressed", "false");
+    soundToggle.setAttribute("aria-label", "Audio is not supported by this browser");
+    return;
+  }
+  updateSoundToggle();
 }
 
 function initializeGameState() {
@@ -288,15 +480,33 @@ function resetPuzzleNodes() {
 
 function updateNodePuzzleProgress() {
   const activeNodes = getActiveNodes();
+  const previousAligned = Number.parseInt(nodePuzzleProgress.textContent, 10) || 0;
   const alignedNodes = activeNodes.filter(
     (node) => node.railId === getNodeTargetRailId(node),
   ).length;
   nodePuzzleProgress.textContent = `${alignedNodes}/${activeNodes.length}`;
 
   if (gameState.level === 1 && alignedNodes === activeNodes.length) {
-    if (gameState.guidedPractice.active) updateGuidedPracticeMessage();
-    else startLevelTwo();
+    if (gameState.guidedPractice.active) {
+      if (alignedNodes > previousAligned) {
+        playSoundEffect("node");
+        showFeedback("All three nodes are aligned. Finish bellows practice.");
+      }
+      updateGuidedPracticeMessage();
+    } else {
+      playSoundEffect("level");
+      showFeedback("Level 2 unlocked — the rapid rail puzzle begins.");
+      startLevelTwo();
+    }
     return;
+  }
+
+  if (
+    alignedNodes > previousAligned
+    && !(gameState.level === 1 && alignedNodes === activeNodes.length)
+  ) {
+    playSoundEffect("node");
+    showFeedback(`${alignedNodes} of ${activeNodes.length} nodes aligned.`);
   }
 
   if (gameState.level === 2 && !gameState.levelTwoPuzzleComplete) {
@@ -403,6 +613,13 @@ function completeGuidedPractice() {
 
   practice.active = false;
   practice.complete = true;
+  const allNodesAligned = getActiveNodes().every(
+    (node) => node.railId === getNodeTargetRailId(node),
+  );
+  if (!allNodesAligned) {
+    playSoundEffect("practice");
+    showFeedback("Bellows practice complete. Align the charged nodes.");
+  }
   updateGuidedPracticeMessage();
   updateNodePuzzleProgress();
 }
@@ -447,6 +664,8 @@ function startLevelTwo() {
 function resetLevelTwoAfterTimeout() {
   startLevelTwo();
   gameState.levelTwoTimedOut = true;
+  playSoundEffect("restart");
+  showFeedback("Level 2 reset. Try the rail puzzle again.");
   updateGuidedPracticeMessage();
 }
 
@@ -458,6 +677,8 @@ function completeLevelTwoPuzzle() {
   gameState.areTemperaturesAtTarget = areHearthsAtTargetTemperature();
   updateTemperatureHoldReadout();
   updateGuidedPracticeMessage();
+  playSoundEffect("puzzle");
+  showFeedback("Puzzle solved. Maintain the hearth temperatures to finish.");
 }
 
 function completeCampaign() {
@@ -467,6 +688,8 @@ function completeCampaign() {
   gameState.levelTwoComplete = true;
   bellowsControl.disabled = true;
   updateGuidedPracticeMessage();
+  playSoundEffect("victory");
+  showFeedback("Restoration complete — campaign victory!", 5000);
 }
 
 function updateTemperatureMaintenance(deltaTime) {
@@ -1099,6 +1322,8 @@ function showGameOver(reason) {
   gameOverMessage.textContent = `${messages[reason]} Restart to try again.`;
   gameOverScreen.hidden = false;
   gameApp.inert = true;
+  playSoundEffect("gameOver");
+  showFeedback("Restoration halted. Restart the level to try again.");
   gameOverRestartButton.focus();
 }
 
@@ -1376,6 +1601,8 @@ function startGame() {
   gameOverScreen.hidden = true;
   gameApp.inert = false;
   selectChargedNode(getActiveNodes()[0].id);
+  startAudio();
+  showFeedback("Restoration underway.");
   canvas.focus();
 }
 
@@ -1403,6 +1630,8 @@ function pauseGame() {
   gameState.isPaused = true;
   gameApp.inert = true;
   pauseScreen.hidden = false;
+  playSoundEffect("pause");
+  showFeedback("Game paused.");
   resumeButton.focus();
 }
 
@@ -1413,6 +1642,8 @@ function resumeGame() {
   gameState.isRunning = true;
   gameApp.inert = false;
   pauseScreen.hidden = true;
+  playSoundEffect("resume");
+  showFeedback("Game resumed.");
   canvas.focus();
 }
 
@@ -1434,6 +1665,8 @@ function restartGame() {
     initializeGameState();
     selectChargedNode(getActiveNodes()[0].id);
   }
+  playSoundEffect("restart");
+  showFeedback(`Level ${gameState.level} restarted.`);
   canvas.focus();
 }
 
@@ -1477,6 +1710,9 @@ function handleGameKeyDown(event) {
   } else if (key === "r" && gameState.hasStarted) {
     restartGame();
     event.preventDefault();
+  } else if (key === "m" && gameState.hasStarted) {
+    toggleAudio();
+    event.preventDefault();
   }
 }
 
@@ -1490,6 +1726,8 @@ function setBellowsPumping(isPumping) {
   gameState.bellows.isPumping = isPumping;
   bellowsControl.setAttribute("aria-pressed", String(isPumping));
   bellowsStatus.textContent = isPumping ? "Pumping" : "Resting";
+  if (!wasPumping && isPumping) playSoundEffect("pump");
+  if (wasPumping && !isPumping) playSoundEffect("release");
   if (wasPumping && !isPumping) completeGuidedPractice();
 }
 
@@ -1520,6 +1758,8 @@ sizeInput.addEventListener("input", () => {
   sizeValue.textContent = sizeInput.value;
 });
 
+initializeAudioControl();
+soundToggle.addEventListener("click", toggleAudio);
 canvas.addEventListener("pointerdown", startDrawing);
 canvas.addEventListener("pointermove", draw);
 canvas.addEventListener("pointerup", stopDrawing);

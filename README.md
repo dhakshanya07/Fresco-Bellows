@@ -18,6 +18,7 @@ each node to its matching colored target ring to complete the puzzle.
 - Focus the bellows control and hold `Space` to pump.
 - Press `P` to pause or resume; the timer and hearth simulation pause too.
 - Press `R` to instantly restart the current level, resetting its puzzle, hearths, timer, and drawing.
+- Background music and gameplay sound effects begin after **Play**; use **Sound: On/Off** or press `M` while playing to toggle them.
 
 The game uses a 960 × 540 logical canvas that scales responsively to a 16:9
 display area. Its backing resolution accounts for high-density displays (up to
@@ -31,6 +32,10 @@ level 1, score 0, elapsed time 00:00, 0% plaster dryness, and 0% pressure; the
 HUD timer advances once per second. The restoration room includes a linked
 three-hearth network with individual starting temperatures of 360°C, 305°C,
 and 245°C.
+Ambient music and short interaction cues are synthesized locally with the Web
+Audio API, so no external audio files or network requests are needed. Level
+changes, node alignment, pause/resume, and game completion also show animated
+status feedback.
 Each compression stroke raises heat through the network, with airflow tapering
 across connected hearths. Hearths gradually cool toward the 20°C ambient
 temperature when they are not being heated; releasing the control lets the

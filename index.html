@@ -18,6 +18,7 @@
         <div class="header-actions">
           <button class="clear-button" id="pause-game" type="button" aria-keyshortcuts="P">Pause</button>
           <button class="clear-button" id="restart-game" type="button" aria-keyshortcuts="R">Restart</button>
+          <button class="clear-button" id="sound-toggle" type="button" aria-label="Mute background music and sound effects" aria-keyshortcuts="M" aria-pressed="true">Sound: On</button>
           <button class="clear-button" id="clear-canvas" type="button">Clear canvas</button>
         </div>
       </header>
@@ -105,6 +106,8 @@
       </section>
     </main>
 
+    <p class="feedback-toast" id="game-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
+
     <section class="start-screen" id="start-screen" role="dialog" aria-modal="true" aria-labelledby="start-title">
       <div class="start-card">
         <p class="eyebrow">A Renaissance restoration</p>
@@ -120,6 +123,8 @@
             <li>Align all three Level 1 nodes to unlock Level 2. Reposition four nodes within 60 seconds; timeout resets the Level 2 puzzle.</li>
             <li>After the Level 2 puzzle, keep Hearth I at 360°C, Hearth II at 305°C, and Hearth III at 245°C for 10 seconds to win. Any hearth falling below target resets hold progress.</li>
             <li>Plaster dries over time; hotter hearths and bellows pressure accelerate drying and make node placement less forgiving.</li>
+            <li>Soft background music and sound effects start after Play. Use the Sound button to mute or unmute them.</li>
+            <li>While playing, press M to toggle the music and sound effects from the keyboard.</li>
             <li>A hearth staying at or above 650°C for 3 seconds, all hearths staying below 80°C for 10 seconds, or exhausting plaster while painting ends the run.</li>
             <li>Press P to pause or resume, and R to instantly restart the current level.</li>
             <li>Use <strong>Clear canvas</strong> to remove your marks and begin again.</li>
