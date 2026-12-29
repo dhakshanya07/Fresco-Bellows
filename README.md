@@ -7,4 +7,8 @@ A lightweight browser drawing canvas built with plain HTML, CSS, and JavaScript.
 Open `index.html` in a modern browser. Choose a brush color and size, then click
 and drag on the canvas to draw. Use **Clear canvas** to start over.
 
-The canvas is initialized for high-density displays and resizes with the page.
+The game uses a 960 × 540 logical canvas that scales responsively to a 16:9
+display area. Its backing resolution accounts for high-density displays (up to
+2×), while pointer input maps back into logical coordinates. A
+`requestAnimationFrame` loop updates elapsed game time and renders the drawing
+layer each frame.
