@@ -37,6 +37,21 @@
         </div>
       </section>
 
+      <section class="hearth-status" aria-label="Linked hearth temperatures">
+        <div class="status-item">
+          <span class="status-label">Hearth I</span>
+          <output class="status-value" id="hearth-west-value">360°C</output>
+        </div>
+        <div class="status-item">
+          <span class="status-label">Hearth II</span>
+          <output class="status-value" id="hearth-center-value">305°C</output>
+        </div>
+        <div class="status-item">
+          <span class="status-label">Hearth III</span>
+          <output class="status-value" id="hearth-east-value">245°C</output>
+        </div>
+      </section>
+
       <section class="workspace" aria-label="Drawing workspace">
         <div class="toolbar" aria-label="Drawing tools">
           <label class="tool-control" for="brush-color">
@@ -50,7 +65,7 @@
           <p class="hint">Click and drag to draw</p>
         </div>
         <div class="canvas-wrap">
-          <canvas id="drawing-canvas" tabindex="0" aria-label="Drawing canvas over a Renaissance dome restoration scaffold scene">
+          <canvas id="drawing-canvas" tabindex="0" aria-label="Drawing canvas over a Renaissance dome restoration scene with three linked hearths and individual temperature readings">
             Your browser does not support the HTML canvas element.
           </canvas>
         </div>

@@ -15,4 +15,5 @@ display area. Its backing resolution accounts for high-density displays (up to
 layer each frame over a static Renaissance dome restoration scene with plaster
 walls, timber scaffolding, and a stone floor. The initial gameplay state is
 level 1, score 0, elapsed time 00:00, and 100% plaster supply; the HUD timer
-advances once per second.
+advances once per second. The restoration room includes a linked three-hearth
+network with individual starting temperatures of 360°C, 305°C, and 245°C.

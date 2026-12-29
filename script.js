@@ -15,6 +15,23 @@ const plasterValue = document.querySelector("#plaster-value");
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
 const MAX_PIXEL_RATIO = 2;
+const hearthSystem = {
+  hearths: [
+    { id: "west", label: "Hearth I", x: 340, temperature: 360 },
+    { id: "center", label: "Hearth II", x: 480, temperature: 305 },
+    { id: "east", label: "Hearth III", x: 620, temperature: 245 },
+  ],
+  links: [
+    ["west", "center"],
+    ["center", "east"],
+  ],
+};
+const hearthValueElements = new Map(
+  hearthSystem.hearths.map((hearth) => [
+    hearth.id,
+    document.querySelector(`#hearth-${hearth.id}-value`),
+  ]),
+);
 const environmentLayer = document.createElement("canvas");
 environmentLayer.width = GAME_WIDTH;
 environmentLayer.height = GAME_HEIGHT;
@@ -47,6 +64,9 @@ function initializeGameState() {
   scoreValue.textContent = gameState.score;
   timerValue.textContent = formatTime(0);
   plasterValue.textContent = `${gameState.plaster}%`;
+  for (const hearth of hearthSystem.hearths) {
+    hearthValueElements.get(hearth.id).textContent = `${hearth.temperature}°C`;
+  }
 }
 
 function drawBeam(context, x1, y1, x2, y2, width, color) {
@@ -72,6 +92,63 @@ function drawArchWindow(context, centerX) {
   context.stroke();
   drawBeam(context, centerX, 282, centerX, 336, 3, "#e4d1ad");
   drawBeam(context, centerX - 16, 309, centerX + 16, 309, 3, "#e4d1ad");
+}
+
+function drawHearthNetwork(context) {
+  const hearthsById = new Map(hearthSystem.hearths.map((hearth) => [hearth.id, hearth]));
+  for (const [firstId, secondId] of hearthSystem.links) {
+    const firstHearth = hearthsById.get(firstId);
+    const secondHearth = hearthsById.get(secondId);
+    drawBeam(context, firstHearth.x + 39, 505, secondHearth.x - 39, 505, 10, "#674b33");
+    drawBeam(context, firstHearth.x + 39, 503, secondHearth.x - 39, 503, 4, "#d1a16a");
+  }
+
+  for (const hearth of hearthSystem.hearths) {
+    const x = hearth.x;
+    context.fillStyle = "#79583b";
+    context.fillRect(x - 51, 456, 102, 20);
+    context.fillStyle = "#f4ead7";
+    context.fillRect(x - 49, 458, 98, 16);
+    context.font = "bold 10px Segoe UI, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = "#4c3826";
+    context.fillText(`${hearth.label} ${hearth.temperature}°C`, x, 466);
+
+    context.fillStyle = "#9c5538";
+    context.fillRect(x - 37, 483, 74, 39);
+    context.strokeStyle = "#593b2b";
+    context.lineWidth = 3;
+    context.strokeRect(x - 37, 483, 74, 39);
+    context.fillStyle = "#c17d4f";
+    context.fillRect(x - 41, 479, 82, 7);
+    for (const row of [494, 506, 518]) {
+      drawBeam(context, x - 35, row, x + 35, row, 2, "#75452f");
+    }
+
+    context.beginPath();
+    context.moveTo(x - 15, 520);
+    context.lineTo(x - 15, 503);
+    context.quadraticCurveTo(x, 491, x + 15, 503);
+    context.lineTo(x + 15, 520);
+    context.closePath();
+    context.fillStyle = "#342920";
+    context.fill();
+    context.beginPath();
+    context.moveTo(x - 8, 519);
+    context.quadraticCurveTo(x - 12, 508, x, 500);
+    context.quadraticCurveTo(x + 12, 510, x + 7, 519);
+    context.closePath();
+    context.fillStyle = "#e48b42";
+    context.fill();
+    context.beginPath();
+    context.moveTo(x - 4, 519);
+    context.quadraticCurveTo(x - 4, 512, x, 508);
+    context.quadraticCurveTo(x + 6, 514, x + 4, 519);
+    context.closePath();
+    context.fillStyle = "#f5cf72";
+    context.fill();
+  }
 }
 
 function drawRenaissanceEnvironment(context) {
@@ -240,6 +317,7 @@ function drawRenaissanceEnvironment(context) {
     context.arc(x, y, radius, 0, Math.PI * 2);
     context.fill();
   }
+  drawHearthNetwork(context);
 }
 
 function resizeCanvas() {
