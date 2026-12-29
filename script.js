@@ -6,8 +6,13 @@ const sizeValue = document.querySelector("#brush-size-value");
 const clearButton = document.querySelector("#clear-canvas");
 const bellowsControl = document.querySelector("#bellows-control");
 const bellowsStatus = document.querySelector("#bellows-status");
+const pauseButton = document.querySelector("#pause-game");
+const restartButton = document.querySelector("#restart-game");
+const resumeButton = document.querySelector("#resume-game");
+const pauseRestartButton = document.querySelector("#pause-restart-game");
 const gameApp = document.querySelector("#game-app");
 const startScreen = document.querySelector("#start-screen");
+const pauseScreen = document.querySelector("#pause-screen");
 const playButton = document.querySelector("#play-button");
 const levelValue = document.querySelector("#level-value");
 const scoreValue = document.querySelector("#score-value");
@@ -20,9 +25,9 @@ const GAME_HEIGHT = 540;
 const MAX_PIXEL_RATIO = 2;
 const hearthSystem = {
   hearths: [
-    { id: "west", label: "Hearth I", x: 340, temperature: 360 },
-    { id: "center", label: "Hearth II", x: 480, temperature: 305 },
-    { id: "east", label: "Hearth III", x: 620, temperature: 245 },
+    { id: "west", label: "Hearth I", x: 340, startingTemperature: 360, temperature: 360 },
+    { id: "center", label: "Hearth II", x: 480, startingTemperature: 305, temperature: 305 },
+    { id: "east", label: "Hearth III", x: 620, startingTemperature: 245, temperature: 245 },
   ],
   links: [
     ["west", "center"],
@@ -79,6 +84,7 @@ const chargedNodePuzzle = {
       id: "amber",
       color: "#f5ad3d",
       charge: 1,
+      startingRailId: "left-upper-inner",
       railId: "left-upper-inner",
       targetRailId: "right-upper-inner",
       x: 250,
@@ -88,6 +94,7 @@ const chargedNodePuzzle = {
       id: "azure",
       color: "#42d9d0",
       charge: -1,
+      startingRailId: "right-middle-outer",
       railId: "right-middle-outer",
       targetRailId: "left-middle-outer",
       x: 710,
@@ -97,6 +104,7 @@ const chargedNodePuzzle = {
       id: "violet",
       color: "#ba82f6",
       charge: 1,
+      startingRailId: "left-lower-inner",
       railId: "left-lower-inner",
       targetRailId: "right-lower-outer",
       x: 250,
@@ -106,6 +114,7 @@ const chargedNodePuzzle = {
   snapDistance: 34,
   collisionDistance: 26,
   draggingNodeId: null,
+  selectedNodeId: null,
   dragOffset: { x: 0, y: 0 },
 };
 const hearthValueElements = new Map(
@@ -128,6 +137,8 @@ const gameState = {
   elapsedTime: 0,
   plaster: 100,
   isRunning: false,
+  hasStarted: false,
+  isPaused: false,
   bellows: {
     isPumping: false,
     compression: 0,
@@ -148,10 +159,34 @@ function formatTime(totalSeconds) {
 }
 
 function initializeGameState() {
+  gameState.level = 1;
+  gameState.score = 0;
+  gameState.elapsedTime = 0;
+  gameState.plaster = 100;
+  gameState.bellows.isPumping = false;
+  gameState.bellows.compression = 0;
+  gameState.bellows.cycleTime = 0;
+  displayedElapsedSeconds = -1;
+  hearthReadoutElapsed = 0;
+
+  for (const hearth of hearthSystem.hearths) {
+    hearth.temperature = hearth.startingTemperature;
+  }
+  for (const node of chargedNodePuzzle.nodes) {
+    node.railId = node.startingRailId;
+    const rail = chargedNodePuzzle.rails.find((item) => item.id === node.startingRailId);
+    node.x = rail.x;
+    node.y = rail.y;
+  }
+  chargedNodePuzzle.draggingNodeId = null;
+  chargedNodePuzzle.selectedNodeId = null;
+
   levelValue.textContent = gameState.level;
   scoreValue.textContent = gameState.score;
   timerValue.textContent = formatTime(0);
   plasterValue.textContent = `${gameState.plaster}%`;
+  bellowsControl.setAttribute("aria-pressed", "false");
+  bellowsStatus.textContent = "Resting";
   updateHearthReadouts();
   updateNodePuzzleProgress();
 }
@@ -335,6 +370,14 @@ function drawChargedNodes(context) {
   }
 
   for (const node of chargedNodePuzzle.nodes) {
+    if (node.id === chargedNodePuzzle.selectedNodeId) {
+      context.beginPath();
+      context.arc(node.x, node.y, 21, 0, Math.PI * 2);
+      context.lineWidth = 2;
+      context.strokeStyle = "#fff8e9";
+      context.stroke();
+    }
+
     const isDragging = node.id === chargedNodePuzzle.draggingNodeId;
     context.save();
     context.shadowColor = node.color;
@@ -691,27 +734,9 @@ function findAvailableRail(point, nodeId) {
   let closestDistance = chargedNodePuzzle.snapDistance;
   const node = chargedNodePuzzle.nodes.find((item) => item.id === nodeId);
   const reachableRails = findReachableRails(node.railId);
-  const railsById = new Map(
-    chargedNodePuzzle.rails.map((rail) => [rail.id, rail]),
-  );
 
   for (const rail of chargedNodePuzzle.rails) {
-    if (!reachableRails.has(rail.id)) continue;
-
-    const conflictsWithNode = chargedNodePuzzle.nodes.some((otherNode) => {
-      if (otherNode.id === nodeId) return false;
-
-      const otherRail = railsById.get(otherNode.railId);
-      const sameChargeOnSegment = otherNode.charge === node.charge
-        && otherRail.segmentId === rail.segmentId;
-      const nodeCollision = Math.hypot(rail.x - otherNode.x, rail.y - otherNode.y)
-        < chargedNodePuzzle.collisionDistance;
-      return sameChargeOnSegment || nodeCollision;
-    });
-    const isOccupied = chargedNodePuzzle.nodes.some(
-      (otherNode) => otherNode.id !== nodeId && otherNode.railId === rail.id,
-    );
-    if (isOccupied || conflictsWithNode) continue;
+    if (!canNodeUseRail(node, rail, reachableRails)) continue;
 
     const distance = Math.hypot(point.x - rail.x, point.y - rail.y);
     if (distance <= closestDistance) {
@@ -721,6 +746,25 @@ function findAvailableRail(point, nodeId) {
   }
 
   return closestRail;
+}
+
+function canNodeUseRail(node, rail, reachableRails) {
+  if (!reachableRails.has(rail.id)) return false;
+
+  const railsById = new Map(
+    chargedNodePuzzle.rails.map((item) => [item.id, item]),
+  );
+  return !chargedNodePuzzle.nodes.some((otherNode) => {
+    if (otherNode.id === node.id) return false;
+
+    const otherRail = railsById.get(otherNode.railId);
+    const occupiesSocket = otherNode.railId === rail.id;
+    const sameChargeOnSegment = otherNode.charge === node.charge
+      && otherRail.segmentId === rail.segmentId;
+    const nodeCollision = Math.hypot(rail.x - otherNode.x, rail.y - otherNode.y)
+      < chargedNodePuzzle.collisionDistance;
+    return occupiesSocket || sameChargeOnSegment || nodeCollision;
+  });
 }
 
 function findReachableRails(startRailId) {
@@ -743,6 +787,47 @@ function findReachableRails(startRailId) {
   }
 
   return reachableRails;
+}
+
+function moveSelectedNode(direction) {
+  const node = chargedNodePuzzle.nodes.find(
+    (item) => item.id === chargedNodePuzzle.selectedNodeId,
+  );
+  if (!node) return;
+
+  const currentRail = chargedNodePuzzle.rails.find((rail) => rail.id === node.railId);
+  const reachableRails = findReachableRails(currentRail.id);
+  const neighborIds = chargedNodePuzzle.connections
+    .map(([firstId, secondId]) => (
+      firstId === currentRail.id
+        ? secondId
+        : secondId === currentRail.id
+          ? firstId
+          : null
+    ))
+    .filter(Boolean);
+  const candidates = neighborIds
+    .map((railId) => chargedNodePuzzle.rails.find((rail) => rail.id === railId))
+    .filter((rail) => {
+      const deltaX = rail.x - currentRail.x;
+      const deltaY = rail.y - currentRail.y;
+      return (direction.x && Math.sign(deltaX) === direction.x && deltaY === 0)
+        || (direction.y && Math.sign(deltaY) === direction.y && deltaX === 0);
+    })
+    .sort((first, second) => (
+      Math.hypot(first.x - currentRail.x, first.y - currentRail.y)
+      - Math.hypot(second.x - currentRail.x, second.y - currentRail.y)
+    ));
+
+  for (const rail of candidates) {
+    if (!canNodeUseRail(node, rail, reachableRails)) continue;
+
+    node.railId = rail.id;
+    node.x = rail.x;
+    node.y = rail.y;
+    updateNodePuzzleProgress();
+    return;
+  }
 }
 
 function moveDraggedNode(point) {
@@ -789,9 +874,107 @@ function stopDrawing(event) {
 
 function startGame() {
   gameState.isRunning = true;
+  gameState.hasStarted = true;
+  gameState.isPaused = false;
   startScreen.hidden = true;
+  pauseScreen.hidden = true;
   gameApp.inert = false;
-  bellowsControl.focus();
+  chargedNodePuzzle.selectedNodeId = chargedNodePuzzle.nodes[0].id;
+  canvas.focus();
+}
+
+function cancelCanvasInteraction() {
+  if (chargedNodePuzzle.draggingNodeId) {
+    const node = chargedNodePuzzle.nodes.find(
+      (item) => item.id === chargedNodePuzzle.draggingNodeId,
+    );
+    const rail = chargedNodePuzzle.rails.find((item) => item.id === node.railId);
+    node.x = rail.x;
+    node.y = rail.y;
+    chargedNodePuzzle.draggingNodeId = null;
+  }
+  isDrawing = false;
+  previousPoint = null;
+  canvas.style.cursor = "crosshair";
+}
+
+function pauseGame() {
+  if (!gameState.isRunning) return;
+
+  setBellowsPumping(false);
+  cancelCanvasInteraction();
+  gameState.isRunning = false;
+  gameState.isPaused = true;
+  gameApp.inert = true;
+  pauseScreen.hidden = false;
+  resumeButton.focus();
+}
+
+function resumeGame() {
+  if (!gameState.isPaused) return;
+
+  gameState.isPaused = false;
+  gameState.isRunning = true;
+  gameApp.inert = false;
+  pauseScreen.hidden = true;
+  canvas.focus();
+}
+
+function restartGame() {
+  if (!gameState.hasStarted) return;
+
+  cancelCanvasInteraction();
+  drawingContext.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  gameState.isRunning = true;
+  gameState.isPaused = false;
+  startScreen.hidden = true;
+  pauseScreen.hidden = true;
+  gameApp.inert = false;
+  initializeGameState();
+  chargedNodePuzzle.selectedNodeId = chargedNodePuzzle.nodes[0].id;
+  canvas.focus();
+}
+
+function handleCanvasKeyDown(event) {
+  if (!gameState.isRunning) return;
+
+  const key = event.key.toLowerCase();
+  const nodeIndex = Number(key) - 1;
+  if (Number.isInteger(nodeIndex) && chargedNodePuzzle.nodes[nodeIndex]) {
+    chargedNodePuzzle.selectedNodeId = chargedNodePuzzle.nodes[nodeIndex].id;
+    event.preventDefault();
+    return;
+  }
+
+  const directions = {
+    arrowleft: { x: -1, y: 0 },
+    a: { x: -1, y: 0 },
+    arrowright: { x: 1, y: 0 },
+    d: { x: 1, y: 0 },
+    arrowup: { x: 0, y: -1 },
+    w: { x: 0, y: -1 },
+    arrowdown: { x: 0, y: 1 },
+    s: { x: 0, y: 1 },
+  };
+  const direction = directions[key];
+  if (!direction) return;
+
+  event.preventDefault();
+  moveSelectedNode(direction);
+}
+
+function handleGameKeyDown(event) {
+  if (event.repeat || event.target instanceof HTMLInputElement) return;
+
+  const key = event.key.toLowerCase();
+  if (key === "p") {
+    if (gameState.isRunning) pauseGame();
+    else if (gameState.isPaused) resumeGame();
+    event.preventDefault();
+  } else if (key === "r" && gameState.hasStarted) {
+    restartGame();
+    event.preventDefault();
+  }
 }
 
 function setBellowsPumping(isPumping) {
@@ -836,7 +1019,12 @@ canvas.addEventListener("pointerdown", startDrawing);
 canvas.addEventListener("pointermove", draw);
 canvas.addEventListener("pointerup", stopDrawing);
 canvas.addEventListener("pointercancel", stopDrawing);
+canvas.addEventListener("keydown", handleCanvasKeyDown);
 playButton.addEventListener("click", startGame);
+pauseButton.addEventListener("click", pauseGame);
+restartButton.addEventListener("click", restartGame);
+resumeButton.addEventListener("click", resumeGame);
+pauseRestartButton.addEventListener("click", restartGame);
 bellowsControl.addEventListener("pointerdown", startBellowsPump);
 bellowsControl.addEventListener("pointerup", () => setBellowsPumping(false));
 bellowsControl.addEventListener("pointercancel", () => setBellowsPumping(false));
@@ -844,6 +1032,7 @@ bellowsControl.addEventListener("lostpointercapture", () => setBellowsPumping(fa
 bellowsControl.addEventListener("keydown", handleBellowsKeyDown);
 bellowsControl.addEventListener("keyup", handleBellowsKeyUp);
 window.addEventListener("blur", () => setBellowsPumping(false));
+window.addEventListener("keydown", handleGameKeyDown);
 clearButton.addEventListener("click", () => {
   drawingContext.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 });

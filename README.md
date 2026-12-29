@@ -10,6 +10,14 @@ Choose a brush color and size, then click and drag on the canvas to draw. Use
 the pump and send heat into the linked hearth network. Drag each charged node
 to its matching colored target ring on an open scaffold rail.
 
+## Keyboard controls
+
+- Focus the canvas, then press `1`–`3` to select a charged node.
+- Use the arrow keys or `W`/`A`/`S`/`D` to move it to an adjacent rail socket.
+- Focus the bellows control and hold `Space` to pump.
+- Press `P` to pause or resume; the timer and hearth simulation pause too.
+- Press `R` to restart, resetting the puzzle, hearths, timer, and drawing.
+
 The game uses a 960 × 540 logical canvas that scales responsively to a 16:9
 display area. Its backing resolution accounts for high-density displays (up to
 2×), while pointer input maps back into logical coordinates. A
