@@ -43,3 +43,5 @@ bellows pressure speeding up the process. As it dries, the valid mouse-drag
 snap range for nodes gradually shrinks from 34 to 16 logical pixels.
 The HUD shows the game level and timer, each hearth temperature, plaster
 condition, pressure, puzzle progress, and the currently selected node.
+Level 1 begins with guided bellows practice: build 25% pressure and release
+before the timer and plaster drying begin.

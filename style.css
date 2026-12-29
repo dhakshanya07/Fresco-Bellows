@@ -83,6 +83,31 @@ button {
   padding: 10px 12px;
 }
 
+.guide-panel {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.32fr) 1fr;
+  align-items: center;
+  gap: 8px 18px;
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border: 1px solid #d6e0d9;
+  border-left: 4px solid #78927d;
+  border-radius: 10px;
+  background: #f3f7f2;
+  color: #34495e;
+}
+
+.guide-panel strong {
+  font-size: 0.88rem;
+}
+
+.guide-panel p {
+  margin: 0;
+  color: #5f6f65;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
 .status-item {
   display: flex;
   align-items: center;
@@ -384,6 +409,12 @@ canvas {
   .game-status {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+
+  .guide-panel {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 12px 14px;
   }
 
   .hearth-status {

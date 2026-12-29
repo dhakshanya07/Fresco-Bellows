@@ -21,10 +21,12 @@ const plasterValue = document.querySelector("#plaster-value");
 const plasterPressureValue = document.querySelector("#plaster-pressure-value");
 const nodePuzzleProgress = document.querySelector("#node-puzzle-progress");
 const selectedNodeValue = document.querySelector("#selected-node-value");
+const guidedPracticeMessage = document.querySelector("#guided-practice-message");
 
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
 const MAX_PIXEL_RATIO = 2;
+const GUIDED_PRESSURE_TARGET = 25;
 const hearthSystem = {
   hearths: [
     { id: "west", label: "Hearth I", x: 340, startingTemperature: 360, temperature: 360 },
@@ -143,6 +145,11 @@ const gameState = {
   isRunning: false,
   hasStarted: false,
   isPaused: false,
+  guidedPractice: {
+    active: true,
+    pressureReached: false,
+    complete: false,
+  },
   bellows: {
     isPumping: false,
     compression: 0,
@@ -168,6 +175,9 @@ function initializeGameState() {
   gameState.elapsedTime = 0;
   gameState.plasterDryness = 0;
   gameState.plasterPressure = 0;
+  gameState.guidedPractice.active = true;
+  gameState.guidedPractice.pressureReached = false;
+  gameState.guidedPractice.complete = false;
   gameState.bellows.isPumping = false;
   gameState.bellows.compression = 0;
   gameState.bellows.cycleTime = 0;
@@ -192,6 +202,7 @@ function initializeGameState() {
   plasterValue.textContent = getPlasterConditionText();
   plasterPressureValue.textContent = `${gameState.plasterPressure}%`;
   updateSelectedNodeReadout();
+  updateGuidedPracticeMessage();
   bellowsControl.setAttribute("aria-pressed", "false");
   bellowsStatus.textContent = "Resting";
   updateHearthReadouts();
@@ -242,6 +253,26 @@ function updateSelectedNodeReadout() {
 function selectChargedNode(nodeId) {
   chargedNodePuzzle.selectedNodeId = nodeId;
   updateSelectedNodeReadout();
+}
+
+function updateGuidedPracticeMessage() {
+  const practice = gameState.guidedPractice;
+  if (practice.complete) {
+    guidedPracticeMessage.textContent = "Practice complete. The timer and plaster drying are now active.";
+  } else if (practice.pressureReached) {
+    guidedPracticeMessage.textContent = "Good pressure. Release the bellows to finish this practice.";
+  } else {
+    guidedPracticeMessage.textContent = `Hold the bellows until pressure reaches ${GUIDED_PRESSURE_TARGET}%, then release. The timer and plaster drying wait while you practice.`;
+  }
+}
+
+function completeGuidedPractice() {
+  const practice = gameState.guidedPractice;
+  if (!practice.active || !practice.pressureReached) return;
+
+  practice.active = false;
+  practice.complete = true;
+  updateGuidedPracticeMessage();
 }
 
 function drawBeam(context, x1, y1, x2, y2, width, color) {
@@ -691,8 +722,10 @@ function draw(event) {
 function updateGame(deltaTime) {
   if (!gameState.isRunning) return;
 
-  gameState.elapsedTime += deltaTime;
   updateBellows(deltaTime);
+  if (gameState.guidedPractice.active) return;
+
+  gameState.elapsedTime += deltaTime;
   updatePlasterDrying(deltaTime);
   const elapsedSeconds = Math.floor(gameState.elapsedTime);
   if (elapsedSeconds !== displayedElapsedSeconds) {
@@ -750,6 +783,18 @@ function updateBellows(deltaTime) {
     0,
     Math.min(100, gameState.plasterPressure + pressureGain - pressureLossRate * deltaTime),
   );
+  const pressureText = `${Math.round(gameState.plasterPressure)}%`;
+  if (plasterPressureValue.textContent !== pressureText) {
+    plasterPressureValue.textContent = pressureText;
+  }
+  if (
+    gameState.guidedPractice.active
+    && !gameState.guidedPractice.pressureReached
+    && gameState.plasterPressure >= GUIDED_PRESSURE_TARGET
+  ) {
+    gameState.guidedPractice.pressureReached = true;
+    updateGuidedPracticeMessage();
+  }
 
   hearthSystem.hearths.forEach((hearth, index) => {
     const airflow = 1 - index * 0.18;
@@ -788,11 +833,7 @@ function updatePlasterDrying(deltaTime) {
     gameState.plasterDryness + dryingRate * deltaTime,
   );
   const drynessText = getPlasterConditionText();
-  const pressureText = `${Math.round(gameState.plasterPressure)}%`;
   if (plasterValue.textContent !== drynessText) plasterValue.textContent = drynessText;
-  if (plasterPressureValue.textContent !== pressureText) {
-    plasterPressureValue.textContent = pressureText;
-  }
 }
 
 function findChargedNode(point) {
@@ -1056,12 +1097,14 @@ function handleGameKeyDown(event) {
 function setBellowsPumping(isPumping) {
   if (!gameState.isRunning) return;
 
+  const wasPumping = gameState.bellows.isPumping;
   if (isPumping && !gameState.bellows.isPumping) {
     gameState.bellows.cycleTime = 0;
   }
   gameState.bellows.isPumping = isPumping;
   bellowsControl.setAttribute("aria-pressed", String(isPumping));
   bellowsStatus.textContent = isPumping ? "Pumping" : "Resting";
+  if (wasPumping && !isPumping) completeGuidedPractice();
 }
 
 function startBellowsPump(event) {
