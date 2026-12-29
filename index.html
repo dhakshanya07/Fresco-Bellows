@@ -4,16 +4,16 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f4f1eb">
-    <title>Canvas Studio</title>
+    <title>Domewright | Renaissance restoration</title>
     <link rel="stylesheet" href="style.css">
     <script src="script.js" defer></script>
   </head>
   <body>
-    <main class="app">
+    <main class="app" id="game-app" inert>
       <header class="app-header">
         <div>
-          <p class="eyebrow">A little space to make</p>
-          <h1>Canvas Studio</h1>
+          <p class="eyebrow">Renaissance dome restoration</p>
+          <h1>Domewright</h1>
         </div>
         <button class="clear-button" id="clear-canvas" type="button">Clear canvas</button>
       </header>
@@ -50,11 +50,28 @@
           <p class="hint">Click and drag to draw</p>
         </div>
         <div class="canvas-wrap">
-          <canvas id="drawing-canvas" aria-label="Drawing canvas over a Renaissance dome restoration scaffold scene">
+          <canvas id="drawing-canvas" tabindex="0" aria-label="Drawing canvas over a Renaissance dome restoration scaffold scene">
             Your browser does not support the HTML canvas element.
           </canvas>
         </div>
       </section>
     </main>
+
+    <section class="start-screen" id="start-screen" role="dialog" aria-modal="true" aria-labelledby="start-title">
+      <div class="start-card">
+        <p class="eyebrow">A Renaissance restoration</p>
+        <h2 id="start-title">Domewright</h2>
+        <p class="start-description">Bring a landmark dome back to life, one brushstroke at a time.</p>
+        <div class="instructions">
+          <h3>How to play</h3>
+          <ul>
+            <li>Choose your brush color and size from the toolbar.</li>
+            <li>Click and drag across the scene to paint.</li>
+            <li>Use <strong>Clear canvas</strong> to remove your marks and begin again.</li>
+          </ul>
+        </div>
+        <button class="play-button" id="play-button" type="button">Play</button>
+      </div>
+    </section>
   </body>
 </html>

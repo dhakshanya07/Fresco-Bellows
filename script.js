@@ -4,6 +4,9 @@ const colorInput = document.querySelector("#brush-color");
 const sizeInput = document.querySelector("#brush-size");
 const sizeValue = document.querySelector("#brush-size-value");
 const clearButton = document.querySelector("#clear-canvas");
+const gameApp = document.querySelector("#game-app");
+const startScreen = document.querySelector("#start-screen");
+const playButton = document.querySelector("#play-button");
 const levelValue = document.querySelector("#level-value");
 const scoreValue = document.querySelector("#score-value");
 const timerValue = document.querySelector("#timer-value");
@@ -25,6 +28,7 @@ const gameState = {
   score: 0,
   elapsedTime: 0,
   plaster: 100,
+  isRunning: false,
 };
 
 let isDrawing = false;
@@ -258,6 +262,8 @@ function getGamePoint(event) {
 }
 
 function startDrawing(event) {
+  if (!gameState.isRunning) return;
+
   isDrawing = true;
   previousPoint = getGamePoint(event);
   canvas.setPointerCapture(event.pointerId);
@@ -279,6 +285,8 @@ function draw(event) {
 }
 
 function updateGame(deltaTime) {
+  if (!gameState.isRunning) return;
+
   gameState.elapsedTime += deltaTime;
   const elapsedSeconds = Math.floor(gameState.elapsedTime);
   if (elapsedSeconds !== displayedElapsedSeconds) {
@@ -317,6 +325,13 @@ function stopDrawing() {
   previousPoint = null;
 }
 
+function startGame() {
+  gameState.isRunning = true;
+  startScreen.hidden = true;
+  gameApp.inert = false;
+  canvas.focus();
+}
+
 sizeInput.addEventListener("input", () => {
   sizeValue.value = sizeInput.value;
   sizeValue.textContent = sizeInput.value;
@@ -326,6 +341,7 @@ canvas.addEventListener("pointerdown", startDrawing);
 canvas.addEventListener("pointermove", draw);
 canvas.addEventListener("pointerup", stopDrawing);
 canvas.addEventListener("pointercancel", stopDrawing);
+playButton.addEventListener("click", startGame);
 clearButton.addEventListener("click", () => {
   drawingContext.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 });

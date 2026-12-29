@@ -1,11 +1,12 @@
 # Fresco-Bellows
 
-A lightweight browser drawing canvas built with plain HTML, CSS, and JavaScript.
+A lightweight browser drawing game built with plain HTML, CSS, and JavaScript.
 
 ## Run
 
-Open `index.html` in a modern browser. Choose a brush color and size, then click
-and drag on the canvas to draw. Use **Clear canvas** to start over.
+Open `index.html` in a modern browser and select **Play** on the start screen.
+Choose a brush color and size, then click and drag on the canvas to draw. Use
+**Clear canvas** to start over.
 
 The game uses a 960 × 540 logical canvas that scales responsively to a 16:9
 display area. Its backing resolution accounts for high-density displays (up to
