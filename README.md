@@ -25,9 +25,10 @@ display area. Its backing resolution accounts for high-density displays (up to
 `requestAnimationFrame` loop updates elapsed game time and renders the drawing
 layer each frame over a static Renaissance dome restoration scene with plaster
 walls, timber scaffolding, and a stone floor. The initial gameplay state is
-level 1, score 0, elapsed time 00:00, and 100% plaster supply; the HUD timer
-advances once per second. The restoration room includes a linked three-hearth
-network with individual starting temperatures of 360°C, 305°C, and 245°C.
+level 1, score 0, elapsed time 00:00, 0% plaster dryness, and 0% pressure; the
+HUD timer advances once per second. The restoration room includes a linked
+three-hearth network with individual starting temperatures of 360°C, 305°C,
+and 245°C.
 Each compression stroke raises heat through the network, with airflow tapering
 across connected hearths. Hearths gradually cool toward the 20°C ambient
 temperature when they are not being heated; releasing the control lets the
@@ -37,3 +38,6 @@ frames. Nodes snap to reachable, unoccupied sockets, and matching their colored
 targets updates the aligned-node counter. Drag collision detection prevents
 node overlap, while nodes with the same charge cannot occupy one rail segment;
 opposite charges can share a segment on separate sockets.
+Plaster dries continuously, with heat from the hearth network and accumulated
+bellows pressure speeding up the process. As it dries, the valid mouse-drag
+snap range for nodes gradually shrinks from 34 to 16 logical pixels.

@@ -18,6 +18,7 @@ const levelValue = document.querySelector("#level-value");
 const scoreValue = document.querySelector("#score-value");
 const timerValue = document.querySelector("#timer-value");
 const plasterValue = document.querySelector("#plaster-value");
+const plasterPressureValue = document.querySelector("#plaster-pressure-value");
 const nodePuzzleProgress = document.querySelector("#node-puzzle-progress");
 
 const GAME_WIDTH = 960;
@@ -112,6 +113,7 @@ const chargedNodePuzzle = {
     },
   ],
   snapDistance: 34,
+  minimumSnapDistance: 16,
   collisionDistance: 26,
   draggingNodeId: null,
   selectedNodeId: null,
@@ -135,7 +137,8 @@ const gameState = {
   level: 1,
   score: 0,
   elapsedTime: 0,
-  plaster: 100,
+  plasterDryness: 0,
+  plasterPressure: 0,
   isRunning: false,
   hasStarted: false,
   isPaused: false,
@@ -162,7 +165,8 @@ function initializeGameState() {
   gameState.level = 1;
   gameState.score = 0;
   gameState.elapsedTime = 0;
-  gameState.plaster = 100;
+  gameState.plasterDryness = 0;
+  gameState.plasterPressure = 0;
   gameState.bellows.isPumping = false;
   gameState.bellows.compression = 0;
   gameState.bellows.cycleTime = 0;
@@ -184,7 +188,8 @@ function initializeGameState() {
   levelValue.textContent = gameState.level;
   scoreValue.textContent = gameState.score;
   timerValue.textContent = formatTime(0);
-  plasterValue.textContent = `${gameState.plaster}%`;
+  plasterValue.textContent = `${gameState.plasterDryness}%`;
+  plasterPressureValue.textContent = `${gameState.plasterPressure}%`;
   bellowsControl.setAttribute("aria-pressed", "false");
   bellowsStatus.textContent = "Resting";
   updateHearthReadouts();
@@ -653,6 +658,7 @@ function updateGame(deltaTime) {
 
   gameState.elapsedTime += deltaTime;
   updateBellows(deltaTime);
+  updatePlasterDrying(deltaTime);
   const elapsedSeconds = Math.floor(gameState.elapsedTime);
   if (elapsedSeconds !== displayedElapsedSeconds) {
     timerValue.textContent = formatTime(elapsedSeconds);
@@ -703,6 +709,13 @@ function updateBellows(deltaTime) {
     bellows.compression = Math.max(0, bellows.compression - deltaTime * 2.5);
   }
 
+  const pressureGain = compressionStroke * 80;
+  const pressureLossRate = bellows.isPumping ? 6 : 20;
+  gameState.plasterPressure = Math.max(
+    0,
+    Math.min(100, gameState.plasterPressure + pressureGain - pressureLossRate * deltaTime),
+  );
+
   hearthSystem.hearths.forEach((hearth, index) => {
     const airflow = 1 - index * 0.18;
     const heatGain = compressionStroke * 35 * airflow;
@@ -722,6 +735,31 @@ function updateBellows(deltaTime) {
   }
 }
 
+function updatePlasterDrying(deltaTime) {
+  const averageTemperature = hearthSystem.hearths.reduce(
+    (total, hearth) => total + hearth.temperature,
+    0,
+  ) / hearthSystem.hearths.length;
+  const heatDrive = Math.max(
+    0,
+    (averageTemperature - hearthSystem.ambientTemperature)
+      / (hearthSystem.maxTemperature - hearthSystem.ambientTemperature),
+  );
+  const pressureDrive = gameState.plasterPressure / 100;
+  const dryingRate = 0.3 * (0.5 + heatDrive * 1.5) * (1 + pressureDrive * 2);
+
+  gameState.plasterDryness = Math.min(
+    100,
+    gameState.plasterDryness + dryingRate * deltaTime,
+  );
+  const drynessText = `${Math.floor(gameState.plasterDryness)}%`;
+  const pressureText = `${Math.round(gameState.plasterPressure)}%`;
+  if (plasterValue.textContent !== drynessText) plasterValue.textContent = drynessText;
+  if (plasterPressureValue.textContent !== pressureText) {
+    plasterPressureValue.textContent = pressureText;
+  }
+}
+
 function findChargedNode(point) {
   return [...chargedNodePuzzle.nodes].reverse().find((node) => {
     const deltaX = point.x - node.x;
@@ -732,7 +770,9 @@ function findChargedNode(point) {
 
 function findAvailableRail(point, nodeId) {
   let closestRail = null;
-  let closestDistance = chargedNodePuzzle.snapDistance;
+  const dryingProgress = gameState.plasterDryness / 100;
+  let closestDistance = chargedNodePuzzle.snapDistance
+    - (chargedNodePuzzle.snapDistance - chargedNodePuzzle.minimumSnapDistance) * dryingProgress;
   const node = chargedNodePuzzle.nodes.find((item) => item.id === nodeId);
   const reachableRails = findReachableRails(node.railId);
 

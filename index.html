@@ -36,8 +36,12 @@
           <output class="status-value" id="timer-value" aria-live="off">00:00</output>
         </div>
         <div class="status-item">
-          <span class="status-label">Plaster</span>
-          <output class="status-value" id="plaster-value">100%</output>
+          <span class="status-label">Plaster drying</span>
+          <output class="status-value" id="plaster-value" aria-live="off">0%</output>
+        </div>
+        <div class="status-item">
+          <span class="status-label">Pressure</span>
+          <output class="status-value" id="plaster-pressure-value" aria-live="off">0%</output>
         </div>
         <div class="status-item">
           <span class="status-label">Nodes aligned</span>
@@ -96,6 +100,7 @@
             <li>Click and drag across the scene to paint.</li>
             <li>Click a charged node to select it, then drag it to reposition it. You can also select nodes with keys 1–3 and move them using arrow keys or WASD. Same-charge nodes cannot share a rail.</li>
             <li>Press and hold the bellows control, or hold Space while it is focused, to feed heat into the linked hearths.</li>
+            <li>Plaster dries over time; hotter hearths and bellows pressure accelerate drying and make node placement less forgiving.</li>
             <li>Press P to pause or resume, and R to restart.</li>
             <li>Use <strong>Clear canvas</strong> to remove your marks and begin again.</li>
           </ul>

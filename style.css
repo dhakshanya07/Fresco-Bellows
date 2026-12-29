@@ -56,7 +56,7 @@ button {
 
 .game-status {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 10px;
 }
@@ -412,7 +412,7 @@ canvas {
   }
 }
 
-@media (min-width: 561px) and (max-width: 760px) {
+@media (min-width: 561px) and (max-width: 1030px) {
   .game-status {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
