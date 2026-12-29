@@ -121,7 +121,7 @@
             <li>After the Level 2 puzzle, keep Hearth I at 360°C, Hearth II at 305°C, and Hearth III at 245°C for 10 seconds to win. Any hearth falling below target resets hold progress.</li>
             <li>Plaster dries over time; hotter hearths and bellows pressure accelerate drying and make node placement less forgiving.</li>
             <li>A hearth staying at or above 650°C for 3 seconds, all hearths staying below 80°C for 10 seconds, or exhausting plaster while painting ends the run.</li>
-            <li>Press P to pause or resume, and R to restart.</li>
+            <li>Press P to pause or resume, and R to instantly restart the current level.</li>
             <li>Use <strong>Clear canvas</strong> to remove your marks and begin again.</li>
           </ul>
         </div>
@@ -136,7 +136,7 @@
         <p class="start-description">Game time and hearth temperatures are paused.</p>
         <div class="pause-actions">
           <button class="play-button" id="resume-game" type="button">Resume</button>
-          <button class="clear-button" id="pause-restart-game" type="button" aria-keyshortcuts="R">Restart</button>
+          <button class="clear-button" id="pause-restart-game" type="button" aria-keyshortcuts="R">Restart level</button>
         </div>
       </div>
     </section>
@@ -146,7 +146,7 @@
         <p class="eyebrow">Restoration halted</p>
         <h2 id="game-over-title">Game over</h2>
         <p class="start-description" id="game-over-message"></p>
-        <button class="play-button" id="game-over-restart" type="button">Restart game</button>
+        <button class="play-button" id="game-over-restart" type="button">Restart level</button>
       </div>
     </section>
   </body>

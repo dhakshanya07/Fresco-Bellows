@@ -405,11 +405,15 @@ function startLevelTwo() {
   gameState.levelTwoTimedOut = false;
   gameState.levelTwoPuzzleComplete = false;
   gameState.levelTwoComplete = false;
+  gameState.guidedPractice.active = false;
+  gameState.guidedPractice.complete = true;
   gameState.temperatureHoldTime = 0;
   gameState.areTemperaturesAtTarget = false;
   gameState.plasterDryness = 0;
   gameState.plasterPressure = 0;
   gameState.plasterSupply = 100;
+  gameState.overheatTime = 0;
+  gameState.coolingFailureTime = 0;
   setBellowsPumping(false);
   gameState.bellows.compression = 0;
   gameState.bellows.cycleTime = 0;
@@ -432,32 +436,7 @@ function startLevelTwo() {
 }
 
 function resetLevelTwoAfterTimeout() {
-  setBellowsPumping(false);
-  gameState.levelTwoTimeRemaining = LEVEL_TWO_DURATION;
-  gameState.levelTwoTimedOut = false;
-  gameState.levelTwoPuzzleComplete = false;
-  gameState.levelTwoComplete = false;
-  gameState.temperatureHoldTime = 0;
-  gameState.areTemperaturesAtTarget = false;
-  gameState.plasterDryness = 0;
-  gameState.plasterPressure = 0;
-  gameState.plasterSupply = 100;
-  gameState.bellows.compression = 0;
-  gameState.bellows.cycleTime = 0;
-  for (const hearth of hearthSystem.hearths) {
-    hearth.temperature = hearth.startingTemperature;
-  }
-  resetPuzzleNodes();
-
-  timerValue.textContent = formatTime(LEVEL_TWO_DURATION);
-  plasterValue.textContent = getPlasterConditionText();
-  plasterPressureValue.textContent = "0%";
-  plasterSupplyValue.textContent = "100.0%";
-  updateTemperatureHoldReadout();
-  bellowsControl.disabled = false;
-  updateHearthReadouts();
-  selectChargedNode(getActiveNodes()[0].id);
-  updateNodePuzzleProgress();
+  startLevelTwo();
   gameState.levelTwoTimedOut = true;
   updateGuidedPracticeMessage();
 }
@@ -1355,8 +1334,13 @@ function restartGame() {
   pauseScreen.hidden = true;
   gameOverScreen.hidden = true;
   gameApp.inert = false;
-  initializeGameState();
-  selectChargedNode(getActiveNodes()[0].id);
+  gameState.isGameOver = false;
+  if (gameState.level === 2) {
+    startLevelTwo();
+  } else {
+    initializeGameState();
+    selectChargedNode(getActiveNodes()[0].id);
+  }
   canvas.focus();
 }
 

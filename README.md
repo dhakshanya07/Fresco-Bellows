@@ -51,4 +51,5 @@ After aligning the nodes, keep Hearth I at 360°C, Hearth II at 305°C, and
 Hearth III at 245°C for 10 consecutive seconds to complete the campaign.
 Runs end if a hearth stays at or above 650°C for 3 seconds, all hearths stay
 below 80°C for 10 seconds, or brushwork exhausts the separate plaster supply.
-Restart restores the plaster supply and all game conditions.
+Press P to pause or resume; R or Restart immediately resets the current level.
+Restart restores the plaster supply and that level's starting conditions.
