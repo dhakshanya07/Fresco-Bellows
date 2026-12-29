@@ -610,11 +610,12 @@ function getGamePoint(event) {
 }
 
 function startDrawing(event) {
-  if (!gameState.isRunning) return;
+  if (event.button !== 0 || !gameState.isRunning) return;
 
   const point = getGamePoint(event);
   const node = findChargedNode(point);
   if (node) {
+    chargedNodePuzzle.selectedNodeId = node.id;
     chargedNodePuzzle.draggingNodeId = node.id;
     chargedNodePuzzle.dragOffset = { x: node.x - point.x, y: node.y - point.y };
     canvas.style.cursor = "grabbing";

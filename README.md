@@ -7,8 +7,9 @@ A lightweight browser drawing game built with plain HTML, CSS, and JavaScript.
 Open `index.html` in a modern browser and select **Play** on the start screen.
 Choose a brush color and size, then click and drag on the canvas to draw. Use
 **Clear canvas** to start over. Press and hold the bellows control to animate
-the pump and send heat into the linked hearth network. Drag each charged node
-to its matching colored target ring on an open scaffold rail.
+the pump and send heat into the linked hearth network. Click a charged node to
+select it, then drag it to a valid open scaffold rail to reposition it. Move
+each node to its matching colored target ring to complete the puzzle.
 
 ## Keyboard controls
 
