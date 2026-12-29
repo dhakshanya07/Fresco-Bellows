@@ -13,7 +13,7 @@ each node to its matching colored target ring to complete the puzzle.
 
 ## Keyboard controls
 
-- Focus the canvas, then press `1`–`3` to select a charged node.
+- Focus the canvas, then press `1`–`4` to select a charged node (`4` is available in Level 2).
 - Use the arrow keys or `W`/`A`/`S`/`D` to move it to an adjacent rail socket.
 - Focus the bellows control and hold `Space` to pump.
 - Press `P` to pause or resume; the timer and hearth simulation pause too.
@@ -44,4 +44,6 @@ snap range for nodes gradually shrinks from 34 to 16 logical pixels.
 The HUD shows the game level and timer, each hearth temperature, plaster
 condition, pressure, puzzle progress, and the currently selected node.
 Level 1 begins with guided bellows practice: build 25% pressure and release
-before the timer and plaster drying begin.
+before the timer and plaster drying begin. Align all three nodes to unlock
+Level 2, which adds a fourth node and a 60-second countdown. Pressure and
+drying stay active during Level 2; timeout resets its puzzle and conditions.

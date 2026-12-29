@@ -22,11 +22,13 @@ const plasterPressureValue = document.querySelector("#plaster-pressure-value");
 const nodePuzzleProgress = document.querySelector("#node-puzzle-progress");
 const selectedNodeValue = document.querySelector("#selected-node-value");
 const guidedPracticeMessage = document.querySelector("#guided-practice-message");
+const guidedPracticeTitle = document.querySelector("#guided-practice-title");
 
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
 const MAX_PIXEL_RATIO = 2;
 const GUIDED_PRESSURE_TARGET = 25;
+const LEVEL_TWO_DURATION = 60;
 const hearthSystem = {
   hearths: [
     { id: "west", label: "Hearth I", x: 340, startingTemperature: 360, temperature: 360 },
@@ -88,9 +90,11 @@ const chargedNodePuzzle = {
       id: "amber",
       color: "#f5ad3d",
       charge: 1,
+      level: 1,
       startingRailId: "left-upper-inner",
       railId: "left-upper-inner",
       targetRailId: "right-upper-inner",
+      levelTwoTargetRailId: "right-upper-outer",
       x: 250,
       y: 216,
     },
@@ -98,9 +102,11 @@ const chargedNodePuzzle = {
       id: "azure",
       color: "#42d9d0",
       charge: -1,
+      level: 1,
       startingRailId: "right-middle-outer",
       railId: "right-middle-outer",
       targetRailId: "left-middle-outer",
+      levelTwoTargetRailId: "left-lower-outer",
       x: 710,
       y: 288,
     },
@@ -108,11 +114,24 @@ const chargedNodePuzzle = {
       id: "violet",
       color: "#ba82f6",
       charge: 1,
+      level: 1,
       startingRailId: "left-lower-inner",
       railId: "left-lower-inner",
       targetRailId: "right-lower-outer",
+      levelTwoTargetRailId: "right-lower-inner",
       x: 250,
       y: 360,
+    },
+    {
+      id: "jade",
+      color: "#76c893",
+      charge: -1,
+      level: 2,
+      startingRailId: "right-upper-outer",
+      railId: "right-upper-outer",
+      targetRailId: "bridge-center",
+      x: 710,
+      y: 216,
     },
   ],
   snapDistance: 34,
@@ -140,6 +159,9 @@ const gameState = {
   level: 1,
   score: 0,
   elapsedTime: 0,
+  levelTwoTimeRemaining: LEVEL_TWO_DURATION,
+  levelTwoTimedOut: false,
+  levelTwoComplete: false,
   plasterDryness: 0,
   plasterPressure: 0,
   isRunning: false,
@@ -173,6 +195,9 @@ function initializeGameState() {
   gameState.level = 1;
   gameState.score = 0;
   gameState.elapsedTime = 0;
+  gameState.levelTwoTimeRemaining = LEVEL_TWO_DURATION;
+  gameState.levelTwoTimedOut = false;
+  gameState.levelTwoComplete = false;
   gameState.plasterDryness = 0;
   gameState.plasterPressure = 0;
   gameState.guidedPractice.active = true;
@@ -187,14 +212,7 @@ function initializeGameState() {
   for (const hearth of hearthSystem.hearths) {
     hearth.temperature = hearth.startingTemperature;
   }
-  for (const node of chargedNodePuzzle.nodes) {
-    node.railId = node.startingRailId;
-    const rail = chargedNodePuzzle.rails.find((item) => item.id === node.startingRailId);
-    node.x = rail.x;
-    node.y = rail.y;
-  }
-  chargedNodePuzzle.draggingNodeId = null;
-  chargedNodePuzzle.selectedNodeId = null;
+  resetPuzzleNodes();
 
   levelValue.textContent = gameState.level;
   scoreValue.textContent = gameState.score;
@@ -209,11 +227,48 @@ function initializeGameState() {
   updateNodePuzzleProgress();
 }
 
+function getActiveNodes() {
+  return chargedNodePuzzle.nodes.filter((node) => node.level <= gameState.level);
+}
+
+function getNodeTargetRailId(node) {
+  return gameState.level === 2 && node.levelTwoTargetRailId
+    ? node.levelTwoTargetRailId
+    : node.targetRailId;
+}
+
+function resetPuzzleNodes() {
+  for (const node of chargedNodePuzzle.nodes) {
+    node.railId = node.startingRailId;
+    const rail = chargedNodePuzzle.rails.find((item) => item.id === node.startingRailId);
+    node.x = rail.x;
+    node.y = rail.y;
+  }
+  chargedNodePuzzle.draggingNodeId = null;
+  chargedNodePuzzle.selectedNodeId = null;
+  chargedNodePuzzle.dragOffset = { x: 0, y: 0 };
+}
+
 function updateNodePuzzleProgress() {
-  const alignedNodes = chargedNodePuzzle.nodes.filter(
-    (node) => node.railId === node.targetRailId,
+  const activeNodes = getActiveNodes();
+  const alignedNodes = activeNodes.filter(
+    (node) => node.railId === getNodeTargetRailId(node),
   ).length;
-  nodePuzzleProgress.textContent = `${alignedNodes}/${chargedNodePuzzle.nodes.length}`;
+  nodePuzzleProgress.textContent = `${alignedNodes}/${activeNodes.length}`;
+
+  if (gameState.level === 1 && alignedNodes === activeNodes.length) {
+    if (gameState.guidedPractice.active) updateGuidedPracticeMessage();
+    else startLevelTwo();
+    return;
+  }
+
+  if (gameState.level === 2 && !gameState.levelTwoComplete) {
+    if (gameState.levelTwoTimedOut && alignedNodes < activeNodes.length) {
+      gameState.levelTwoTimedOut = false;
+      updateGuidedPracticeMessage();
+    }
+    if (alignedNodes === activeNodes.length) completeLevelTwo();
+  }
 }
 
 function updateHearthReadouts() {
@@ -237,7 +292,7 @@ function getPlasterConditionText() {
 }
 
 function updateSelectedNodeReadout() {
-  const node = chargedNodePuzzle.nodes.find(
+  const node = getActiveNodes().find(
     (item) => item.id === chargedNodePuzzle.selectedNodeId,
   );
   if (!node) {
@@ -256,11 +311,26 @@ function selectChargedNode(nodeId) {
 }
 
 function updateGuidedPracticeMessage() {
+  if (gameState.level === 2) {
+    guidedPracticeTitle.textContent = "Level 2 · Rapid rail puzzle";
+    if (gameState.levelTwoComplete) {
+      guidedPracticeMessage.textContent = "Level 2 complete. All four nodes are aligned.";
+    } else if (gameState.levelTwoTimedOut) {
+      guidedPracticeMessage.textContent = `Time expired. Level 2 has been reset; align all four nodes within ${LEVEL_TWO_DURATION} seconds.`;
+    } else {
+      guidedPracticeMessage.textContent = "Rapidly reposition all four nodes before the timer expires. Active pressure accelerates plaster drying.";
+    }
+    return;
+  }
+
+  guidedPracticeTitle.textContent = "Level 1 · Bellows basics";
   const practice = gameState.guidedPractice;
   if (practice.complete) {
-    guidedPracticeMessage.textContent = "Practice complete. The timer and plaster drying are now active.";
+    guidedPracticeMessage.textContent = "Practice complete. The timer and plaster drying are active; align all three nodes to unlock Level 2.";
   } else if (practice.pressureReached) {
     guidedPracticeMessage.textContent = "Good pressure. Release the bellows to finish this practice.";
+  } else if (getActiveNodes().every((node) => node.railId === getNodeTargetRailId(node))) {
+    guidedPracticeMessage.textContent = `All three nodes are aligned. Hold the bellows until pressure reaches ${GUIDED_PRESSURE_TARGET}%, then release to start Level 2.`;
   } else {
     guidedPracticeMessage.textContent = `Hold the bellows until pressure reaches ${GUIDED_PRESSURE_TARGET}%, then release. The timer and plaster drying wait while you practice.`;
   }
@@ -272,6 +342,65 @@ function completeGuidedPractice() {
 
   practice.active = false;
   practice.complete = true;
+  updateGuidedPracticeMessage();
+  updateNodePuzzleProgress();
+}
+
+function startLevelTwo() {
+  gameState.level = 2;
+  gameState.elapsedTime = 0;
+  gameState.levelTwoTimeRemaining = LEVEL_TWO_DURATION;
+  gameState.levelTwoTimedOut = false;
+  gameState.levelTwoComplete = false;
+  gameState.plasterDryness = 0;
+  gameState.plasterPressure = 0;
+  setBellowsPumping(false);
+  gameState.bellows.compression = 0;
+  gameState.bellows.cycleTime = 0;
+  for (const hearth of hearthSystem.hearths) {
+    hearth.temperature = hearth.startingTemperature;
+  }
+  resetPuzzleNodes();
+
+  levelValue.textContent = gameState.level;
+  timerValue.textContent = formatTime(LEVEL_TWO_DURATION);
+  plasterValue.textContent = getPlasterConditionText();
+  plasterPressureValue.textContent = "0%";
+  updateHearthReadouts();
+  selectChargedNode(getActiveNodes()[0].id);
+  updateGuidedPracticeMessage();
+  updateNodePuzzleProgress();
+}
+
+function resetLevelTwoAfterTimeout() {
+  setBellowsPumping(false);
+  gameState.levelTwoTimeRemaining = LEVEL_TWO_DURATION;
+  gameState.levelTwoTimedOut = false;
+  gameState.levelTwoComplete = false;
+  gameState.plasterDryness = 0;
+  gameState.plasterPressure = 0;
+  gameState.bellows.compression = 0;
+  gameState.bellows.cycleTime = 0;
+  for (const hearth of hearthSystem.hearths) {
+    hearth.temperature = hearth.startingTemperature;
+  }
+  resetPuzzleNodes();
+
+  timerValue.textContent = formatTime(LEVEL_TWO_DURATION);
+  plasterValue.textContent = getPlasterConditionText();
+  plasterPressureValue.textContent = "0%";
+  updateHearthReadouts();
+  selectChargedNode(getActiveNodes()[0].id);
+  updateNodePuzzleProgress();
+  gameState.levelTwoTimedOut = true;
+  updateGuidedPracticeMessage();
+}
+
+function completeLevelTwo() {
+  if (gameState.levelTwoComplete) return;
+
+  setBellowsPumping(false);
+  gameState.levelTwoComplete = true;
   updateGuidedPracticeMessage();
 }
 
@@ -416,6 +545,7 @@ function drawBellows(context, compression) {
 }
 
 function drawChargedNodes(context) {
+  const activeNodes = getActiveNodes();
   for (const rail of chargedNodePuzzle.rails) {
     context.beginPath();
     context.arc(rail.x, rail.y, 15, 0, Math.PI * 2);
@@ -426,9 +556,9 @@ function drawChargedNodes(context) {
     context.stroke();
   }
 
-  for (const node of chargedNodePuzzle.nodes) {
+  for (const node of activeNodes) {
     const targetRail = chargedNodePuzzle.rails.find(
-      (rail) => rail.id === node.targetRailId,
+      (rail) => rail.id === getNodeTargetRailId(node),
     );
     context.save();
     context.beginPath();
@@ -440,7 +570,7 @@ function drawChargedNodes(context) {
     context.restore();
   }
 
-  for (const node of chargedNodePuzzle.nodes) {
+  for (const node of activeNodes) {
     if (node.id === chargedNodePuzzle.selectedNodeId) {
       context.beginPath();
       context.arc(node.x, node.y, 21, 0, Math.PI * 2);
@@ -686,6 +816,7 @@ function startDrawing(event) {
   const point = getGamePoint(event);
   const node = findChargedNode(point);
   if (node) {
+    if (gameState.levelTwoComplete) return;
     selectChargedNode(node.id);
     chargedNodePuzzle.draggingNodeId = node.id;
     chargedNodePuzzle.dragOffset = { x: node.x - point.x, y: node.y - point.y };
@@ -724,6 +855,22 @@ function updateGame(deltaTime) {
 
   updateBellows(deltaTime);
   if (gameState.guidedPractice.active) return;
+
+  if (gameState.level === 2) {
+    updatePlasterDrying(deltaTime);
+    if (gameState.levelTwoComplete) return;
+
+    gameState.levelTwoTimeRemaining -= deltaTime;
+    if (gameState.levelTwoTimeRemaining <= 0) {
+      resetLevelTwoAfterTimeout();
+      return;
+    }
+
+    const remainingSeconds = Math.ceil(gameState.levelTwoTimeRemaining);
+    const timerText = formatTime(remainingSeconds);
+    if (timerValue.textContent !== timerText) timerValue.textContent = timerText;
+    return;
+  }
 
   gameState.elapsedTime += deltaTime;
   updatePlasterDrying(deltaTime);
@@ -837,7 +984,7 @@ function updatePlasterDrying(deltaTime) {
 }
 
 function findChargedNode(point) {
-  return [...chargedNodePuzzle.nodes].reverse().find((node) => {
+  return [...getActiveNodes()].reverse().find((node) => {
     const deltaX = point.x - node.x;
     const deltaY = point.y - node.y;
     return deltaX * deltaX + deltaY * deltaY <= 24 * 24;
@@ -849,7 +996,7 @@ function findAvailableRail(point, nodeId) {
   const dryingProgress = gameState.plasterDryness / 100;
   let closestDistance = chargedNodePuzzle.snapDistance
     - (chargedNodePuzzle.snapDistance - chargedNodePuzzle.minimumSnapDistance) * dryingProgress;
-  const node = chargedNodePuzzle.nodes.find((item) => item.id === nodeId);
+  const node = getActiveNodes().find((item) => item.id === nodeId);
   const reachableRails = findReachableRails(node.railId);
 
   for (const rail of chargedNodePuzzle.rails) {
@@ -871,7 +1018,7 @@ function canNodeUseRail(node, rail, reachableRails) {
   const railsById = new Map(
     chargedNodePuzzle.rails.map((item) => [item.id, item]),
   );
-  return !chargedNodePuzzle.nodes.some((otherNode) => {
+  return !getActiveNodes().some((otherNode) => {
     if (otherNode.id === node.id) return false;
 
     const otherRail = railsById.get(otherNode.railId);
@@ -907,7 +1054,7 @@ function findReachableRails(startRailId) {
 }
 
 function moveSelectedNode(direction) {
-  const node = chargedNodePuzzle.nodes.find(
+  const node = getActiveNodes().find(
     (item) => item.id === chargedNodePuzzle.selectedNodeId,
   );
   if (!node) return;
@@ -948,12 +1095,12 @@ function moveSelectedNode(direction) {
 }
 
 function moveDraggedNode(point) {
-  const node = chargedNodePuzzle.nodes.find(
+  const node = getActiveNodes().find(
     (item) => item.id === chargedNodePuzzle.draggingNodeId,
   );
   const nextX = point.x + chargedNodePuzzle.dragOffset.x;
   const nextY = point.y + chargedNodePuzzle.dragOffset.y;
-  const collides = chargedNodePuzzle.nodes.some((otherNode) => {
+  const collides = getActiveNodes().some((otherNode) => {
     if (otherNode.id === node.id) return false;
     return Math.hypot(nextX - otherNode.x, nextY - otherNode.y)
       < chargedNodePuzzle.collisionDistance;
@@ -967,7 +1114,7 @@ function moveDraggedNode(point) {
 
 function stopDrawing(event) {
   if (chargedNodePuzzle.draggingNodeId) {
-    const node = chargedNodePuzzle.nodes.find(
+    const node = getActiveNodes().find(
       (item) => item.id === chargedNodePuzzle.draggingNodeId,
     );
     if (event.type === "pointerup") moveDraggedNode(getGamePoint(event));
@@ -996,13 +1143,13 @@ function startGame() {
   startScreen.hidden = true;
   pauseScreen.hidden = true;
   gameApp.inert = false;
-  selectChargedNode(chargedNodePuzzle.nodes[0].id);
+  selectChargedNode(getActiveNodes()[0].id);
   canvas.focus();
 }
 
 function cancelCanvasInteraction() {
   if (chargedNodePuzzle.draggingNodeId) {
-    const node = chargedNodePuzzle.nodes.find(
+    const node = getActiveNodes().find(
       (item) => item.id === chargedNodePuzzle.draggingNodeId,
     );
     const rail = chargedNodePuzzle.rails.find((item) => item.id === node.railId);
@@ -1048,17 +1195,18 @@ function restartGame() {
   pauseScreen.hidden = true;
   gameApp.inert = false;
   initializeGameState();
-  selectChargedNode(chargedNodePuzzle.nodes[0].id);
+  selectChargedNode(getActiveNodes()[0].id);
   canvas.focus();
 }
 
 function handleCanvasKeyDown(event) {
-  if (!gameState.isRunning) return;
+  if (!gameState.isRunning || gameState.levelTwoComplete) return;
 
   const key = event.key.toLowerCase();
   const nodeIndex = Number(key) - 1;
-  if (Number.isInteger(nodeIndex) && chargedNodePuzzle.nodes[nodeIndex]) {
-    selectChargedNode(chargedNodePuzzle.nodes[nodeIndex].id);
+  const activeNodes = getActiveNodes();
+  if (Number.isInteger(nodeIndex) && activeNodes[nodeIndex]) {
+    selectChargedNode(activeNodes[nodeIndex].id);
     event.preventDefault();
     return;
   }
