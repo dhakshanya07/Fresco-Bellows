@@ -18,6 +18,25 @@
         <button class="clear-button" id="clear-canvas" type="button">Clear canvas</button>
       </header>
 
+      <section class="game-status" aria-label="Game status">
+        <div class="status-item">
+          <span class="status-label">Level</span>
+          <output class="status-value" id="level-value">1</output>
+        </div>
+        <div class="status-item">
+          <span class="status-label">Score</span>
+          <output class="status-value" id="score-value">0</output>
+        </div>
+        <div class="status-item">
+          <span class="status-label">Time</span>
+          <output class="status-value" id="timer-value" aria-live="off">00:00</output>
+        </div>
+        <div class="status-item">
+          <span class="status-label">Plaster</span>
+          <output class="status-value" id="plaster-value">100%</output>
+        </div>
+      </section>
+
       <section class="workspace" aria-label="Drawing workspace">
         <div class="toolbar" aria-label="Drawing tools">
           <label class="tool-control" for="brush-color">

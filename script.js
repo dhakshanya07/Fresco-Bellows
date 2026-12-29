@@ -4,6 +4,10 @@ const colorInput = document.querySelector("#brush-color");
 const sizeInput = document.querySelector("#brush-size");
 const sizeValue = document.querySelector("#brush-size-value");
 const clearButton = document.querySelector("#clear-canvas");
+const levelValue = document.querySelector("#level-value");
+const scoreValue = document.querySelector("#score-value");
+const timerValue = document.querySelector("#timer-value");
+const plasterValue = document.querySelector("#plaster-value");
 
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
@@ -16,11 +20,30 @@ const drawingLayer = document.createElement("canvas");
 drawingLayer.width = GAME_WIDTH;
 drawingLayer.height = GAME_HEIGHT;
 const drawingContext = drawingLayer.getContext("2d");
-const gameState = { elapsedTime: 0 };
+const gameState = {
+  level: 1,
+  score: 0,
+  elapsedTime: 0,
+  plaster: 100,
+};
 
 let isDrawing = false;
 let previousPoint = null;
 let lastFrameTime = 0;
+let displayedElapsedSeconds = -1;
+
+function formatTime(totalSeconds) {
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+function initializeGameState() {
+  levelValue.textContent = gameState.level;
+  scoreValue.textContent = gameState.score;
+  timerValue.textContent = formatTime(0);
+  plasterValue.textContent = `${gameState.plaster}%`;
+}
 
 function drawBeam(context, x1, y1, x2, y2, width, color) {
   context.beginPath();
@@ -257,6 +280,11 @@ function draw(event) {
 
 function updateGame(deltaTime) {
   gameState.elapsedTime += deltaTime;
+  const elapsedSeconds = Math.floor(gameState.elapsedTime);
+  if (elapsedSeconds !== displayedElapsedSeconds) {
+    timerValue.textContent = formatTime(elapsedSeconds);
+    displayedElapsedSeconds = elapsedSeconds;
+  }
 }
 
 function renderGame() {
@@ -304,5 +332,6 @@ clearButton.addEventListener("click", () => {
 window.addEventListener("resize", resizeCanvas);
 
 drawRenaissanceEnvironment(environmentContext);
+initializeGameState();
 resizeCanvas();
 window.requestAnimationFrame(gameLoop);
