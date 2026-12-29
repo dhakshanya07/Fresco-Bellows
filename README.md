@@ -17,14 +17,16 @@ each node to its matching colored target ring to complete the puzzle.
 - Use the arrow keys or `W`/`A`/`S`/`D` to move it to an adjacent rail socket.
 - Focus the bellows control and hold `Space` to pump.
 - Press `P` to pause or resume; the timer and hearth simulation pause too.
-- Press `R` to restart, resetting the puzzle, hearths, timer, and drawing.
+- Press `R` to instantly restart the current level, resetting its puzzle, hearths, timer, and drawing.
 
 The game uses a 960 × 540 logical canvas that scales responsively to a 16:9
 display area. Its backing resolution accounts for high-density displays (up to
 2×), while pointer input maps back into logical coordinates. A
 `requestAnimationFrame` loop updates elapsed game time and renders the drawing
-layer each frame over a static Renaissance dome restoration scene with plaster
-walls, timber scaffolding, and a stone floor. The initial gameplay state is
+layer each frame over a Renaissance restoration scene with plaster walls, a
+mosaic-tiled dome, timber scaffolding, and a stone floor. The canvas animates
+bellows compression, temperature-responsive hearth glows and flames, and
+embers rising from each hearth. The initial gameplay state is
 level 1, score 0, elapsed time 00:00, 0% plaster dryness, and 0% pressure; the
 HUD timer advances once per second. The restoration room includes a linked
 three-hearth network with individual starting temperatures of 360°C, 305°C,

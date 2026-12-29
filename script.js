@@ -54,6 +54,15 @@ const hearthSystem = {
   coolingRate: 0.012,
   maxTemperature: 700,
 };
+const hearthEmbers = hearthSystem.hearths.flatMap((hearth, hearthIndex) =>
+  Array.from({ length: 10 }, (_, particleIndex) => ({
+    hearthId: hearth.id,
+    offsetX: ((particleIndex * 13 + hearthIndex * 7) % 17) - 8,
+    phase: (particleIndex * 0.113 + hearthIndex * 0.19) % 1,
+    speed: 0.18 + (particleIndex % 4) * 0.045,
+    size: 1 + (particleIndex % 3) * 0.45,
+  })),
+);
 const chargedNodePuzzle = {
   rails: [
     { id: "left-upper-inner", segmentId: "left-upper", x: 250, y: 216 },
@@ -502,7 +511,7 @@ function drawArchWindow(context, centerX) {
   drawBeam(context, centerX - 16, 309, centerX + 16, 309, 3, "#e4d1ad");
 }
 
-function drawHearthNetwork(context) {
+function drawHearthNetwork(context, time) {
   const hearthsById = new Map(hearthSystem.hearths.map((hearth) => [hearth.id, hearth]));
   for (const [firstId, secondId] of hearthSystem.links) {
     const firstHearth = hearthsById.get(firstId);
@@ -511,8 +520,25 @@ function drawHearthNetwork(context) {
     drawBeam(context, firstHearth.x + 39, 503, secondHearth.x - 39, 503, 4, "#d1a16a");
   }
 
-  for (const hearth of hearthSystem.hearths) {
+  for (const [index, hearth] of hearthSystem.hearths.entries()) {
     const x = hearth.x;
+    const heatRatio = Math.max(
+      0,
+      Math.min(
+        1,
+        (hearth.temperature - hearthSystem.ambientTemperature)
+          / (hearthSystem.maxTemperature - hearthSystem.ambientTemperature),
+      ),
+    );
+    const flicker = 0.88 + Math.sin(time * 8 + index * 2.1) * 0.08
+      + Math.sin(time * 13 + index) * 0.04;
+    const glow = context.createRadialGradient(x, 512, 3, x, 512, 105);
+    glow.addColorStop(0, `rgba(255, 116, 35, ${heatRatio * 0.72 * flicker})`);
+    glow.addColorStop(0.46, `rgba(231, 91, 37, ${heatRatio * 0.32 * flicker})`);
+    glow.addColorStop(1, "rgba(231, 91, 37, 0)");
+    context.fillStyle = glow;
+    context.fillRect(x - 105, 416, 210, 124);
+
     context.fillStyle = "#79583b";
     context.fillRect(x - 51, 456, 102, 20);
     context.fillStyle = "#f4ead7";
@@ -542,24 +568,45 @@ function drawHearthNetwork(context) {
     context.closePath();
     context.fillStyle = "#342920";
     context.fill();
+    const flameHeight = 9 + heatRatio * 13 + Math.sin(time * 10 + index) * 2;
     context.beginPath();
     context.moveTo(x - 8, 519);
-    context.quadraticCurveTo(x - 12, 508, x, 500);
-    context.quadraticCurveTo(x + 12, 510, x + 7, 519);
+    context.quadraticCurveTo(x - 13, 511, x - 5, 503);
+    context.quadraticCurveTo(x - 1, 508, x, 519 - flameHeight);
+    context.quadraticCurveTo(x + 4, 506, x + 8, 501);
+    context.quadraticCurveTo(x + 14, 511, x + 7, 519);
     context.closePath();
-    context.fillStyle = "#e48b42";
+    context.fillStyle = `rgba(235, 118, 45, ${0.55 + heatRatio * 0.4})`;
     context.fill();
     context.beginPath();
     context.moveTo(x - 4, 519);
-    context.quadraticCurveTo(x - 4, 512, x, 508);
-    context.quadraticCurveTo(x + 6, 514, x + 4, 519);
+    context.quadraticCurveTo(x - 6, 512, x, 510 - heatRatio * 5);
+    context.quadraticCurveTo(x + 7, 513, x + 4, 519);
     context.closePath();
     context.fillStyle = "#f5cf72";
     context.fill();
+
+    context.save();
+    for (const particle of hearthEmbers) {
+      if (particle.hearthId !== hearth.id || heatRatio < 0.12) continue;
+
+      const progress = (time * particle.speed + particle.phase) % 1;
+      const emberX = x + particle.offsetX + Math.sin(time * 2.6 + particle.phase * 9) * 5;
+      const emberY = 518 - progress * (24 + heatRatio * 34);
+      const alpha = heatRatio * Math.sin(Math.PI * progress) * 0.85;
+      context.globalAlpha = alpha;
+      context.fillStyle = progress > 0.65 ? "#ffd889" : "#f08c42";
+      context.shadowColor = "#f38b39";
+      context.shadowBlur = 9 * heatRatio;
+      context.beginPath();
+      context.arc(emberX, emberY, particle.size * (0.9 + heatRatio * 0.6), 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
   }
 }
 
-function drawBellows(context, compression) {
+function drawBellows(context, compression, time, isPumping) {
   const leftPlate = 91;
   const rightPlate = 170 - compression * 35;
   const bodyLeft = leftPlate + 12;
@@ -597,12 +644,16 @@ function drawBellows(context, compression) {
   context.lineWidth = 2;
   context.stroke();
 
-  for (let fold = 1; fold < 6; fold += 1) {
-    const foldX = bodyLeft + (bodyWidth * fold) / 6;
+  const foldCount = Math.max(3, Math.floor(bodyWidth / 9));
+  for (let fold = 1; fold < foldCount; fold += 1) {
+    const foldX = bodyLeft + (bodyWidth * fold) / foldCount;
     const foldOffset = fold % 2 ? -3 : 3;
     drawBeam(context, foldX + foldOffset, 478, foldX - foldOffset, 512, 2, "#5f3d2c");
     drawBeam(context, foldX + foldOffset + 2, 479, foldX - foldOffset + 2, 511, 1, "#dfa06b");
   }
+
+  drawBeam(context, bodyLeft + 2, 480, bodyRight - 2, 480, 1, "rgb(255 222 173 / 45%)");
+  drawBeam(context, bodyLeft + 2, 510, bodyRight - 2, 510, 1, "rgb(76 42 29 / 55%)");
 
   context.fillStyle = "#725139";
   context.fillRect(leftPlate - 9, 517, rightPlate - leftPlate + 22, 7);
@@ -614,6 +665,23 @@ function drawBellows(context, compression) {
     context.beginPath();
     context.arc(x + 1, 495, 2, 0, Math.PI * 2);
     context.fill();
+  }
+
+  if (isPumping) {
+    context.save();
+    context.shadowColor = "#f5c46e";
+    context.shadowBlur = 10;
+    drawBeam(context, rightPlate + 10, 500, 301, 500, 2, "rgb(255 205 125 / 45%)");
+    for (let pulse = 0; pulse < 5; pulse += 1) {
+      const progress = (time * 0.9 + pulse / 5) % 1;
+      const pulseX = rightPlate + 12 + progress * (289 - rightPlate);
+      context.globalAlpha = Math.sin(Math.PI * progress) * 0.9;
+      context.fillStyle = pulse % 2 ? "#f5c46e" : "#fff0bf";
+      context.beginPath();
+      context.arc(pulseX, 500 + Math.sin(time * 7 + pulse) * 2, 2.4 + pulse % 2, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
   }
 }
 
@@ -753,6 +821,30 @@ function drawRenaissanceEnvironment(context) {
   context.bezierCurveTo(565, 91, 634, 159, 634, 255);
   context.closePath();
   context.clip();
+  const mosaicColors = [
+    "rgb(190 144 92 / 30%)",
+    "rgb(123 145 128 / 22%)",
+    "rgb(186 116 79 / 20%)",
+    "rgb(226 208 171 / 54%)",
+    "rgb(146 119 83 / 19%)",
+  ];
+  for (let row = 0; row < 9; row += 1) {
+    const tileY = 86 + row * 18;
+    const normalizedY = (tileY - 255) / 182;
+    const halfWidth = 154 * Math.sqrt(Math.max(0, 1 - normalizedY * normalizedY));
+    const rowOffset = row % 2 ? 9 : 0;
+    for (
+      let column = 0, tileX = 480 - halfWidth - 9 + rowOffset;
+      tileX < 480 + halfWidth;
+      column += 1, tileX += 18
+    ) {
+      context.fillStyle = mosaicColors[(row * 3 + column * 2) % mosaicColors.length];
+      context.fillRect(tileX + 1, tileY + 1, 16, 16);
+      context.strokeStyle = "rgb(117 88 58 / 30%)";
+      context.lineWidth = 1;
+      context.strokeRect(tileX + 1, tileY + 1, 16, 16);
+    }
+  }
   for (let rib = -3; rib <= 3; rib += 1) {
     const baseX = 480 + rib * 47;
     context.beginPath();
@@ -1010,7 +1102,8 @@ function showGameOver(reason) {
   gameOverRestartButton.focus();
 }
 
-function renderGame() {
+function renderGame(timestamp) {
+  const animationTime = timestamp / 1000;
   context.setTransform(
     canvas.width / GAME_WIDTH,
     0,
@@ -1021,8 +1114,8 @@ function renderGame() {
   );
   context.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   context.drawImage(environmentLayer, 0, 0);
-  drawBellows(context, gameState.bellows.compression);
-  drawHearthNetwork(context);
+  drawBellows(context, gameState.bellows.compression, animationTime, gameState.bellows.isPumping);
+  drawHearthNetwork(context, animationTime);
   context.drawImage(drawingLayer, 0, 0);
   drawChargedNodes(context);
 }
@@ -1034,7 +1127,7 @@ function gameLoop(timestamp) {
   lastFrameTime = timestamp;
 
   updateGame(deltaTime);
-  renderGame();
+  renderGame(timestamp);
   window.requestAnimationFrame(gameLoop);
 }
 
