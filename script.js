@@ -13,6 +13,7 @@ const levelValue = document.querySelector("#level-value");
 const scoreValue = document.querySelector("#score-value");
 const timerValue = document.querySelector("#timer-value");
 const plasterValue = document.querySelector("#plaster-value");
+const nodePuzzleProgress = document.querySelector("#node-puzzle-progress");
 
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
@@ -30,6 +31,51 @@ const hearthSystem = {
   ambientTemperature: 20,
   coolingRate: 0.012,
   maxTemperature: 700,
+};
+const chargedNodePuzzle = {
+  rails: [
+    { id: "left-upper-inner", x: 250, y: 216 },
+    { id: "left-upper-outer", x: 322, y: 216 },
+    { id: "left-middle-inner", x: 250, y: 288 },
+    { id: "left-middle-outer", x: 322, y: 288 },
+    { id: "left-lower-inner", x: 250, y: 360 },
+    { id: "left-lower-outer", x: 322, y: 360 },
+    { id: "right-upper-inner", x: 638, y: 216 },
+    { id: "right-upper-outer", x: 710, y: 216 },
+    { id: "right-middle-inner", x: 638, y: 288 },
+    { id: "right-middle-outer", x: 710, y: 288 },
+    { id: "right-lower-inner", x: 638, y: 360 },
+    { id: "right-lower-outer", x: 710, y: 360 },
+  ],
+  nodes: [
+    {
+      id: "amber",
+      color: "#f5ad3d",
+      railId: "left-upper-inner",
+      targetRailId: "right-upper-inner",
+      x: 250,
+      y: 216,
+    },
+    {
+      id: "azure",
+      color: "#42d9d0",
+      railId: "right-middle-outer",
+      targetRailId: "left-middle-outer",
+      x: 710,
+      y: 288,
+    },
+    {
+      id: "violet",
+      color: "#ba82f6",
+      railId: "left-lower-inner",
+      targetRailId: "right-lower-outer",
+      x: 250,
+      y: 360,
+    },
+  ],
+  snapDistance: 34,
+  draggingNodeId: null,
+  dragOffset: { x: 0, y: 0 },
 };
 const hearthValueElements = new Map(
   hearthSystem.hearths.map((hearth) => [
@@ -76,6 +122,14 @@ function initializeGameState() {
   timerValue.textContent = formatTime(0);
   plasterValue.textContent = `${gameState.plaster}%`;
   updateHearthReadouts();
+  updateNodePuzzleProgress();
+}
+
+function updateNodePuzzleProgress() {
+  const alignedNodes = chargedNodePuzzle.nodes.filter(
+    (node) => node.railId === node.targetRailId,
+  ).length;
+  nodePuzzleProgress.textContent = `${alignedNodes}/${chargedNodePuzzle.nodes.length}`;
 }
 
 function updateHearthReadouts() {
@@ -221,6 +275,59 @@ function drawBellows(context, compression) {
     context.beginPath();
     context.arc(x + 1, 495, 2, 0, Math.PI * 2);
     context.fill();
+  }
+}
+
+function drawChargedNodes(context) {
+  for (const rail of chargedNodePuzzle.rails) {
+    context.beginPath();
+    context.arc(rail.x, rail.y, 15, 0, Math.PI * 2);
+    context.fillStyle = "rgb(255 246 221 / 20%)";
+    context.fill();
+    context.lineWidth = 2;
+    context.strokeStyle = "rgb(93 68 43 / 70%)";
+    context.stroke();
+  }
+
+  for (const node of chargedNodePuzzle.nodes) {
+    const targetRail = chargedNodePuzzle.rails.find(
+      (rail) => rail.id === node.targetRailId,
+    );
+    context.save();
+    context.beginPath();
+    context.arc(targetRail.x, targetRail.y, 19, 0, Math.PI * 2);
+    context.setLineDash([4, 3]);
+    context.lineWidth = 3;
+    context.strokeStyle = node.color;
+    context.stroke();
+    context.restore();
+  }
+
+  for (const node of chargedNodePuzzle.nodes) {
+    const isDragging = node.id === chargedNodePuzzle.draggingNodeId;
+    context.save();
+    context.shadowColor = node.color;
+    context.shadowBlur = isDragging ? 18 : 10;
+    context.beginPath();
+    context.arc(node.x, node.y, 12, 0, Math.PI * 2);
+    context.fillStyle = node.color;
+    context.fill();
+    context.shadowBlur = 0;
+    context.lineWidth = isDragging ? 3 : 2;
+    context.strokeStyle = "#fff8e9";
+    context.stroke();
+
+    context.beginPath();
+    context.moveTo(node.x + 2, node.y - 7);
+    context.lineTo(node.x - 3, node.y);
+    context.lineTo(node.x + 1, node.y);
+    context.lineTo(node.x - 2, node.y + 7);
+    context.lineTo(node.x + 5, node.y - 2);
+    context.lineTo(node.x + 1, node.y - 2);
+    context.closePath();
+    context.fillStyle = "#fff8e9";
+    context.fill();
+    context.restore();
   }
 }
 
@@ -414,15 +521,34 @@ function getGamePoint(event) {
 function startDrawing(event) {
   if (!gameState.isRunning) return;
 
-  isDrawing = true;
-  previousPoint = getGamePoint(event);
+  const point = getGamePoint(event);
+  const node = findChargedNode(point);
+  if (node) {
+    chargedNodePuzzle.draggingNodeId = node.id;
+    chargedNodePuzzle.dragOffset = { x: node.x - point.x, y: node.y - point.y };
+    canvas.style.cursor = "grabbing";
+  } else {
+    isDrawing = true;
+    previousPoint = point;
+  }
   canvas.setPointerCapture(event.pointerId);
 }
 
 function draw(event) {
-  if (!isDrawing) return;
-
   const point = getGamePoint(event);
+  if (chargedNodePuzzle.draggingNodeId) {
+    const node = chargedNodePuzzle.nodes.find(
+      (item) => item.id === chargedNodePuzzle.draggingNodeId,
+    );
+    node.x = point.x + chargedNodePuzzle.dragOffset.x;
+    node.y = point.y + chargedNodePuzzle.dragOffset.y;
+    return;
+  }
+  if (!isDrawing) {
+    canvas.style.cursor = findChargedNode(point) ? "grab" : "crosshair";
+    return;
+  }
+
   drawingContext.beginPath();
   drawingContext.moveTo(previousPoint.x, previousPoint.y);
   drawingContext.lineTo(point.x, point.y);
@@ -460,6 +586,7 @@ function renderGame() {
   drawBellows(context, gameState.bellows.compression);
   drawHearthNetwork(context);
   context.drawImage(drawingLayer, 0, 0);
+  drawChargedNodes(context);
 }
 
 function gameLoop(timestamp) {
@@ -507,9 +634,60 @@ function updateBellows(deltaTime) {
   }
 }
 
-function stopDrawing() {
+function findChargedNode(point) {
+  return [...chargedNodePuzzle.nodes].reverse().find((node) => {
+    const deltaX = point.x - node.x;
+    const deltaY = point.y - node.y;
+    return deltaX * deltaX + deltaY * deltaY <= 24 * 24;
+  });
+}
+
+function findAvailableRail(point, nodeId) {
+  let closestRail = null;
+  let closestDistance = chargedNodePuzzle.snapDistance;
+
+  for (const rail of chargedNodePuzzle.rails) {
+    const isOccupied = chargedNodePuzzle.nodes.some(
+      (node) => node.id !== nodeId && node.railId === rail.id,
+    );
+    if (isOccupied) continue;
+
+    const distance = Math.hypot(point.x - rail.x, point.y - rail.y);
+    if (distance <= closestDistance) {
+      closestRail = rail;
+      closestDistance = distance;
+    }
+  }
+
+  return closestRail;
+}
+
+function stopDrawing(event) {
+  if (chargedNodePuzzle.draggingNodeId) {
+    const node = chargedNodePuzzle.nodes.find(
+      (item) => item.id === chargedNodePuzzle.draggingNodeId,
+    );
+    if (event.type === "pointerup") {
+      const point = getGamePoint(event);
+      node.x = point.x + chargedNodePuzzle.dragOffset.x;
+      node.y = point.y + chargedNodePuzzle.dragOffset.y;
+    }
+
+    const rail = event.type === "pointerup"
+      ? findAvailableRail({ x: node.x, y: node.y }, node.id)
+      : null;
+    const destination = rail
+      || chargedNodePuzzle.rails.find((item) => item.id === node.railId);
+    node.railId = destination.id;
+    node.x = destination.x;
+    node.y = destination.y;
+    chargedNodePuzzle.draggingNodeId = null;
+    updateNodePuzzleProgress();
+  }
+
   isDrawing = false;
   previousPoint = null;
+  canvas.style.cursor = "crosshair";
 }
 
 function startGame() {

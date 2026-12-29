@@ -35,6 +35,10 @@
           <span class="status-label">Plaster</span>
           <output class="status-value" id="plaster-value">100%</output>
         </div>
+        <div class="status-item">
+          <span class="status-label">Nodes aligned</span>
+          <output class="status-value" id="node-puzzle-progress" aria-live="polite">0/3</output>
+        </div>
       </section>
 
       <section class="hearth-status" aria-label="Linked hearth temperatures">
@@ -66,7 +70,7 @@
             <span>Hold to pump</span>
             <output class="bellows-status" id="bellows-status">Resting</output>
           </button>
-          <p class="hint">Click and drag to draw</p>
+          <p class="hint">Draw or drag a charged node</p>
         </div>
         <div class="canvas-wrap">
           <canvas id="drawing-canvas" tabindex="0" aria-label="Drawing canvas over a Renaissance dome restoration scene with three linked hearths and individual temperature readings">
@@ -86,6 +90,7 @@
           <ul>
             <li>Choose your brush color and size from the toolbar.</li>
             <li>Click and drag across the scene to paint.</li>
+            <li>Drag each charged node to its matching colored target on an open rail socket.</li>
             <li>Press and hold the bellows control to feed heat into the linked hearths.</li>
             <li>Use <strong>Clear canvas</strong> to remove your marks and begin again.</li>
           </ul>

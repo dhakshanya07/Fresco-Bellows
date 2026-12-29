@@ -7,7 +7,8 @@ A lightweight browser drawing game built with plain HTML, CSS, and JavaScript.
 Open `index.html` in a modern browser and select **Play** on the start screen.
 Choose a brush color and size, then click and drag on the canvas to draw. Use
 **Clear canvas** to start over. Press and hold the bellows control to animate
-the pump and send heat into the linked hearth network.
+the pump and send heat into the linked hearth network. Drag each charged node
+to its matching colored target ring on an open scaffold rail.
 
 The game uses a 960 × 540 logical canvas that scales responsively to a 16:9
 display area. Its backing resolution accounts for high-density displays (up to
@@ -21,4 +22,6 @@ network with individual starting temperatures of 360°C, 305°C, and 245°C.
 Each compression stroke raises heat through the network, with airflow tapering
 across connected hearths. Hearths gradually cool toward the 20°C ambient
 temperature when they are not being heated; releasing the control lets the
-bellows expand.
+bellows expand. The charged-node puzzle has three colored nodes and twelve
+valid scaffold rail sockets; nodes snap to unoccupied sockets, and matching
+their colored targets updates the aligned-node counter.
