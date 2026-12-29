@@ -41,3 +41,5 @@ opposite charges can share a segment on separate sockets.
 Plaster dries continuously, with heat from the hearth network and accumulated
 bellows pressure speeding up the process. As it dries, the valid mouse-drag
 snap range for nodes gradually shrinks from 34 to 16 logical pixels.
+The HUD shows the game level and timer, each hearth temperature, plaster
+condition, pressure, puzzle progress, and the currently selected node.

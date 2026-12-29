@@ -20,6 +20,7 @@ const timerValue = document.querySelector("#timer-value");
 const plasterValue = document.querySelector("#plaster-value");
 const plasterPressureValue = document.querySelector("#plaster-pressure-value");
 const nodePuzzleProgress = document.querySelector("#node-puzzle-progress");
+const selectedNodeValue = document.querySelector("#selected-node-value");
 
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
@@ -188,8 +189,9 @@ function initializeGameState() {
   levelValue.textContent = gameState.level;
   scoreValue.textContent = gameState.score;
   timerValue.textContent = formatTime(0);
-  plasterValue.textContent = `${gameState.plasterDryness}%`;
+  plasterValue.textContent = getPlasterConditionText();
   plasterPressureValue.textContent = `${gameState.plasterPressure}%`;
+  updateSelectedNodeReadout();
   bellowsControl.setAttribute("aria-pressed", "false");
   bellowsStatus.textContent = "Resting";
   updateHearthReadouts();
@@ -207,6 +209,39 @@ function updateHearthReadouts() {
   for (const hearth of hearthSystem.hearths) {
     hearthValueElements.get(hearth.id).textContent = `${Math.round(hearth.temperature)}°C`;
   }
+}
+
+function getPlasterConditionText() {
+  const dryness = gameState.plasterDryness;
+  const condition = dryness >= 100
+    ? "Set"
+    : dryness >= 75
+      ? "Nearly set"
+      : dryness >= 50
+        ? "Firm"
+        : dryness >= 25
+          ? "Damp"
+          : "Fresh";
+  return `${condition} · ${Math.floor(dryness)}%`;
+}
+
+function updateSelectedNodeReadout() {
+  const node = chargedNodePuzzle.nodes.find(
+    (item) => item.id === chargedNodePuzzle.selectedNodeId,
+  );
+  if (!node) {
+    selectedNodeValue.textContent = "None";
+    return;
+  }
+
+  const name = node.id[0].toUpperCase() + node.id.slice(1);
+  const charge = node.charge > 0 ? "+" : "-";
+  selectedNodeValue.textContent = `${name} (${charge})`;
+}
+
+function selectChargedNode(nodeId) {
+  chargedNodePuzzle.selectedNodeId = nodeId;
+  updateSelectedNodeReadout();
 }
 
 function drawBeam(context, x1, y1, x2, y2, width, color) {
@@ -620,7 +655,7 @@ function startDrawing(event) {
   const point = getGamePoint(event);
   const node = findChargedNode(point);
   if (node) {
-    chargedNodePuzzle.selectedNodeId = node.id;
+    selectChargedNode(node.id);
     chargedNodePuzzle.draggingNodeId = node.id;
     chargedNodePuzzle.dragOffset = { x: node.x - point.x, y: node.y - point.y };
     canvas.style.cursor = "grabbing";
@@ -752,7 +787,7 @@ function updatePlasterDrying(deltaTime) {
     100,
     gameState.plasterDryness + dryingRate * deltaTime,
   );
-  const drynessText = `${Math.floor(gameState.plasterDryness)}%`;
+  const drynessText = getPlasterConditionText();
   const pressureText = `${Math.round(gameState.plasterPressure)}%`;
   if (plasterValue.textContent !== drynessText) plasterValue.textContent = drynessText;
   if (plasterPressureValue.textContent !== pressureText) {
@@ -920,7 +955,7 @@ function startGame() {
   startScreen.hidden = true;
   pauseScreen.hidden = true;
   gameApp.inert = false;
-  chargedNodePuzzle.selectedNodeId = chargedNodePuzzle.nodes[0].id;
+  selectChargedNode(chargedNodePuzzle.nodes[0].id);
   canvas.focus();
 }
 
@@ -972,7 +1007,7 @@ function restartGame() {
   pauseScreen.hidden = true;
   gameApp.inert = false;
   initializeGameState();
-  chargedNodePuzzle.selectedNodeId = chargedNodePuzzle.nodes[0].id;
+  selectChargedNode(chargedNodePuzzle.nodes[0].id);
   canvas.focus();
 }
 
@@ -982,7 +1017,7 @@ function handleCanvasKeyDown(event) {
   const key = event.key.toLowerCase();
   const nodeIndex = Number(key) - 1;
   if (Number.isInteger(nodeIndex) && chargedNodePuzzle.nodes[nodeIndex]) {
-    chargedNodePuzzle.selectedNodeId = chargedNodePuzzle.nodes[nodeIndex].id;
+    selectChargedNode(chargedNodePuzzle.nodes[nodeIndex].id);
     event.preventDefault();
     return;
   }
