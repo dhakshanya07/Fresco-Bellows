@@ -130,9 +130,7 @@ input:focus-visible {
 .canvas-wrap {
   width: 100%;
   aspect-ratio: 16 / 9;
-  background-color: #fff;
-  background-image: radial-gradient(#e7e9e9 0.8px, transparent 0.8px);
-  background-size: 20px 20px;
+  background-color: #c4a77a;
 }
 
 canvas {

@@ -11,4 +11,5 @@ The game uses a 960 × 540 logical canvas that scales responsively to a 16:9
 display area. Its backing resolution accounts for high-density displays (up to
 2×), while pointer input maps back into logical coordinates. A
 `requestAnimationFrame` loop updates elapsed game time and renders the drawing
-layer each frame.
+layer each frame over a static Renaissance dome restoration scene with plaster
+walls, timber scaffolding, and a stone floor.

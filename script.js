@@ -8,6 +8,10 @@ const clearButton = document.querySelector("#clear-canvas");
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
 const MAX_PIXEL_RATIO = 2;
+const environmentLayer = document.createElement("canvas");
+environmentLayer.width = GAME_WIDTH;
+environmentLayer.height = GAME_HEIGHT;
+const environmentContext = environmentLayer.getContext("2d");
 const drawingLayer = document.createElement("canvas");
 drawingLayer.width = GAME_WIDTH;
 drawingLayer.height = GAME_HEIGHT;
@@ -17,6 +21,199 @@ const gameState = { elapsedTime: 0 };
 let isDrawing = false;
 let previousPoint = null;
 let lastFrameTime = 0;
+
+function drawBeam(context, x1, y1, x2, y2, width, color) {
+  context.beginPath();
+  context.moveTo(x1, y1);
+  context.lineTo(x2, y2);
+  context.lineWidth = width;
+  context.strokeStyle = color;
+  context.stroke();
+}
+
+function drawArchWindow(context, centerX) {
+  context.beginPath();
+  context.moveTo(centerX - 18, 336);
+  context.lineTo(centerX - 18, 294);
+  context.quadraticCurveTo(centerX, 269, centerX + 18, 294);
+  context.lineTo(centerX + 18, 336);
+  context.closePath();
+  context.fillStyle = "#5e7180";
+  context.fill();
+  context.lineWidth = 5;
+  context.strokeStyle = "#c39a68";
+  context.stroke();
+  drawBeam(context, centerX, 282, centerX, 336, 3, "#e4d1ad");
+  drawBeam(context, centerX - 16, 309, centerX + 16, 309, 3, "#e4d1ad");
+}
+
+function drawRenaissanceEnvironment(context) {
+  const wallGradient = context.createLinearGradient(0, 0, 0, GAME_HEIGHT);
+  wallGradient.addColorStop(0, "#eee3cf");
+  wallGradient.addColorStop(0.76, "#dfceb0");
+  wallGradient.addColorStop(0.77, "#b99b71");
+  wallGradient.addColorStop(1, "#9a7951");
+  context.fillStyle = wallGradient;
+  context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+  context.fillStyle = "#f4ead7";
+  context.fillRect(36, 34, 888, 378);
+  context.fillStyle = "#d1b894";
+  context.fillRect(36, 34, 888, 9);
+  context.fillRect(36, 402, 888, 10);
+
+  for (const x of [70, 190, 770, 890]) {
+    context.fillStyle = "#d6c1a0";
+    context.fillRect(x, 58, 18, 344);
+    context.fillStyle = "#f7efdf";
+    context.fillRect(x + 5, 58, 7, 344);
+    context.fillStyle = "#ae8d61";
+    context.fillRect(x - 9, 64, 36, 8);
+    context.fillRect(x - 9, 394, 36, 9);
+  }
+
+  for (let index = 0; index < 34; index += 1) {
+    const x = 52 + ((index * 173 + 37) % 850);
+    const y = 55 + ((index * 89 + 19) % 326);
+    context.fillStyle = index % 2 ? "rgb(168 143 108 / 12%)" : "rgb(255 255 255 / 28%)";
+    context.fillRect(x, y, 18 + (index % 4) * 7, 2);
+  }
+
+  context.fillStyle = "#b08e61";
+  context.fillRect(281, 246, 398, 14);
+  context.fillStyle = "#dfc9a5";
+  context.fillRect(294, 254, 372, 10);
+
+  const domeGradient = context.createLinearGradient(0, 74, 0, 256);
+  domeGradient.addColorStop(0, "#f7f0e2");
+  domeGradient.addColorStop(1, "#cdb895");
+  context.beginPath();
+  context.moveTo(326, 255);
+  context.bezierCurveTo(326, 159, 395, 91, 480, 73);
+  context.bezierCurveTo(565, 91, 634, 159, 634, 255);
+  context.closePath();
+  context.fillStyle = domeGradient;
+  context.fill();
+  context.lineWidth = 6;
+  context.strokeStyle = "#9e8059";
+  context.stroke();
+
+  context.save();
+  context.beginPath();
+  context.moveTo(326, 255);
+  context.bezierCurveTo(326, 159, 395, 91, 480, 73);
+  context.bezierCurveTo(565, 91, 634, 159, 634, 255);
+  context.closePath();
+  context.clip();
+  for (let rib = -3; rib <= 3; rib += 1) {
+    const baseX = 480 + rib * 47;
+    context.beginPath();
+    context.moveTo(480, 74);
+    context.quadraticCurveTo(480 + rib * 30, 144, baseX, 257);
+    context.lineWidth = rib === 0 ? 6 : 4;
+    context.strokeStyle = rib === 0 ? "#a9875e" : "#c0a47b";
+    context.stroke();
+  }
+  context.restore();
+
+  context.fillStyle = "#c8ad83";
+  context.fillRect(319, 250, 322, 20);
+  context.fillStyle = "#f5ead5";
+  context.fillRect(327, 263, 306, 97);
+  context.fillStyle = "#aa895e";
+  context.fillRect(315, 355, 330, 13);
+  context.fillStyle = "#ead8b8";
+  context.fillRect(321, 368, 318, 12);
+
+  for (const centerX of [382, 480, 578]) {
+    drawArchWindow(context, centerX);
+  }
+
+  for (const x of [338, 622]) {
+    context.fillStyle = "#c3a77d";
+    context.fillRect(x, 269, 12, 86);
+    context.fillStyle = "#ead9b9";
+    context.fillRect(x + 3, 269, 6, 86);
+    context.fillStyle = "#a9865a";
+    context.fillRect(x - 6, 266, 24, 6);
+    context.fillRect(x - 6, 351, 24, 7);
+  }
+
+  context.fillStyle = "#d4bd96";
+  context.fillRect(463, 64, 34, 17);
+  context.fillStyle = "#a8865c";
+  context.beginPath();
+  context.moveTo(451, 66);
+  context.lineTo(480, 42);
+  context.lineTo(509, 66);
+  context.closePath();
+  context.fill();
+  context.fillRect(477, 33, 6, 14);
+  drawBeam(context, 480, 30, 480, 18, 3, "#765b3d");
+  drawBeam(context, 474, 24, 486, 24, 3, "#765b3d");
+
+  const scaffold = "#765638";
+  const scaffoldLight = "#a47d4f";
+  for (const x of [250, 322, 638, 710]) {
+    drawBeam(context, x, 161, x, 429, 8, scaffold);
+    drawBeam(context, x + 3, 164, x + 3, 426, 2, scaffoldLight);
+  }
+
+  for (const y of [216, 288, 360, 424]) {
+    drawBeam(context, 242, y, 330, y, 7, scaffold);
+    drawBeam(context, 630, y, 718, y, 7, scaffold);
+  }
+
+  for (const [x1, y1, x2, y2] of [
+    [250, 288, 322, 216],
+    [250, 360, 322, 288],
+    [250, 424, 322, 360],
+    [322, 288, 250, 216],
+    [322, 360, 250, 288],
+    [322, 424, 250, 360],
+    [638, 216, 710, 288],
+    [638, 288, 710, 360],
+    [638, 360, 710, 424],
+    [710, 216, 638, 288],
+    [710, 288, 638, 360],
+    [710, 360, 638, 424],
+  ]) {
+    drawBeam(context, x1, y1, x2, y2, 5, scaffold);
+  }
+
+  for (const y of [212, 284, 356]) {
+    context.fillStyle = "#b78d59";
+    context.fillRect(235, y, 101, 9);
+    context.fillRect(623, y, 101, 9);
+    context.fillStyle = "#d0aa72";
+    context.fillRect(239, y, 93, 3);
+    context.fillRect(627, y, 93, 3);
+  }
+
+  context.fillStyle = "#8b6a45";
+  context.fillRect(0, 428, GAME_WIDTH, 8);
+  context.fillStyle = "#c4a77a";
+  context.fillRect(0, 436, GAME_WIDTH, 104);
+  for (let x = -30; x < GAME_WIDTH + 100; x += 150) {
+    drawBeam(context, 480 + (x - 480) * 0.18, 437, x, GAME_HEIGHT, 2, "rgb(105 81 53 / 42%)");
+  }
+  for (const y of [466, 499]) {
+    drawBeam(context, 0, y, GAME_WIDTH, y, 2, "rgb(105 81 53 / 38%)");
+  }
+
+  context.fillStyle = "#9c7d55";
+  for (const [x, y, radius] of [
+    [156, 419, 8],
+    [174, 425, 5],
+    [784, 418, 7],
+    [805, 427, 6],
+    [838, 421, 4],
+  ]) {
+    context.beginPath();
+    context.arc(x, y, radius, 0, Math.PI * 2);
+    context.fill();
+  }
+}
 
 function resizeCanvas() {
   const pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
@@ -72,6 +269,7 @@ function renderGame() {
     0,
   );
   context.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  context.drawImage(environmentLayer, 0, 0);
   context.drawImage(drawingLayer, 0, 0);
 }
 
@@ -105,5 +303,6 @@ clearButton.addEventListener("click", () => {
 });
 window.addEventListener("resize", resizeCanvas);
 
+drawRenaissanceEnvironment(environmentContext);
 resizeCanvas();
 window.requestAnimationFrame(gameLoop);
