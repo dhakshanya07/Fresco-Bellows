@@ -24,6 +24,10 @@ const selectedNodeValue = document.querySelector("#selected-node-value");
 const guidedPracticeMessage = document.querySelector("#guided-practice-message");
 const guidedPracticeTitle = document.querySelector("#guided-practice-title");
 const temperatureHoldValue = document.querySelector("#temperature-hold-value");
+const plasterSupplyValue = document.querySelector("#plaster-supply-value");
+const gameOverScreen = document.querySelector("#game-over-screen");
+const gameOverMessage = document.querySelector("#game-over-message");
+const gameOverRestartButton = document.querySelector("#game-over-restart");
 
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
@@ -31,6 +35,11 @@ const MAX_PIXEL_RATIO = 2;
 const GUIDED_PRESSURE_TARGET = 25;
 const LEVEL_TWO_DURATION = 60;
 const TEMPERATURE_HOLD_DURATION = 10;
+const PLASTER_USE_RATE = 0.002;
+const OVERHEAT_TEMPERATURE = 650;
+const OVERHEAT_DURATION = 3;
+const COOLING_FAILURE_TEMPERATURE = 80;
+const COOLING_FAILURE_DURATION = 10;
 const hearthSystem = {
   hearths: [
     { id: "west", label: "Hearth I", x: 340, startingTemperature: 360, temperature: 360 },
@@ -169,6 +178,10 @@ const gameState = {
   areTemperaturesAtTarget: false,
   plasterDryness: 0,
   plasterPressure: 0,
+  plasterSupply: 100,
+  overheatTime: 0,
+  coolingFailureTime: 0,
+  isGameOver: false,
   isRunning: false,
   hasStarted: false,
   isPaused: false,
@@ -208,6 +221,10 @@ function initializeGameState() {
   gameState.areTemperaturesAtTarget = false;
   gameState.plasterDryness = 0;
   gameState.plasterPressure = 0;
+  gameState.plasterSupply = 100;
+  gameState.overheatTime = 0;
+  gameState.coolingFailureTime = 0;
+  gameState.isGameOver = false;
   gameState.guidedPractice.active = true;
   gameState.guidedPractice.pressureReached = false;
   gameState.guidedPractice.complete = false;
@@ -227,6 +244,7 @@ function initializeGameState() {
   timerValue.textContent = formatTime(0);
   plasterValue.textContent = getPlasterConditionText();
   plasterPressureValue.textContent = `${gameState.plasterPressure}%`;
+  plasterSupplyValue.textContent = `${gameState.plasterSupply.toFixed(1)}%`;
   updateSelectedNodeReadout();
   updateGuidedPracticeMessage();
   updateTemperatureHoldReadout();
@@ -391,6 +409,7 @@ function startLevelTwo() {
   gameState.areTemperaturesAtTarget = false;
   gameState.plasterDryness = 0;
   gameState.plasterPressure = 0;
+  gameState.plasterSupply = 100;
   setBellowsPumping(false);
   gameState.bellows.compression = 0;
   gameState.bellows.cycleTime = 0;
@@ -403,6 +422,7 @@ function startLevelTwo() {
   timerValue.textContent = formatTime(LEVEL_TWO_DURATION);
   plasterValue.textContent = getPlasterConditionText();
   plasterPressureValue.textContent = "0%";
+  plasterSupplyValue.textContent = "100.0%";
   updateTemperatureHoldReadout();
   bellowsControl.disabled = false;
   updateHearthReadouts();
@@ -421,6 +441,7 @@ function resetLevelTwoAfterTimeout() {
   gameState.areTemperaturesAtTarget = false;
   gameState.plasterDryness = 0;
   gameState.plasterPressure = 0;
+  gameState.plasterSupply = 100;
   gameState.bellows.compression = 0;
   gameState.bellows.cycleTime = 0;
   for (const hearth of hearthSystem.hearths) {
@@ -431,6 +452,7 @@ function resetLevelTwoAfterTimeout() {
   timerValue.textContent = formatTime(LEVEL_TWO_DURATION);
   plasterValue.textContent = getPlasterConditionText();
   plasterPressureValue.textContent = "0%";
+  plasterSupplyValue.textContent = "100.0%";
   updateTemperatureHoldReadout();
   bellowsControl.disabled = false;
   updateHearthReadouts();
@@ -914,18 +936,26 @@ function draw(event) {
   drawingContext.beginPath();
   drawingContext.moveTo(previousPoint.x, previousPoint.y);
   drawingContext.lineTo(point.x, point.y);
+  const strokeDistance = Math.hypot(
+    point.x - previousPoint.x,
+    point.y - previousPoint.y,
+  );
+  const strokeWidth = Number(sizeInput.value) * (GAME_WIDTH / canvas.clientWidth);
   drawingContext.strokeStyle = colorInput.value;
-  drawingContext.lineWidth = Number(sizeInput.value) * (GAME_WIDTH / canvas.clientWidth);
+  drawingContext.lineWidth = strokeWidth;
   drawingContext.lineCap = "round";
   drawingContext.lineJoin = "round";
   drawingContext.stroke();
   previousPoint = point;
+  consumePlaster(strokeDistance * strokeWidth);
 }
 
 function updateGame(deltaTime) {
-  if (!gameState.isRunning || gameState.levelTwoComplete) return;
+  if (!gameState.isRunning || gameState.levelTwoComplete || gameState.isGameOver) return;
 
   updateBellows(deltaTime);
+  updateFailureConditions(deltaTime);
+  if (gameState.isGameOver) return;
   if (gameState.guidedPractice.active) return;
 
   if (gameState.level === 2) {
@@ -955,6 +985,50 @@ function updateGame(deltaTime) {
     timerValue.textContent = formatTime(elapsedSeconds);
     displayedElapsedSeconds = elapsedSeconds;
   }
+}
+
+function updateFailureConditions(deltaTime) {
+  const isOverheating = hearthSystem.hearths.some(
+    (hearth) => hearth.temperature >= OVERHEAT_TEMPERATURE,
+  );
+  gameState.overheatTime = isOverheating ? gameState.overheatTime + deltaTime : 0;
+  if (gameState.overheatTime >= OVERHEAT_DURATION) {
+    showGameOver("overheating");
+    return;
+  }
+
+  const allHearthsTooCold = hearthSystem.hearths.every(
+    (hearth) => hearth.temperature < COOLING_FAILURE_TEMPERATURE,
+  );
+  gameState.coolingFailureTime = allHearthsTooCold
+    ? gameState.coolingFailureTime + deltaTime
+    : 0;
+  if (gameState.coolingFailureTime >= COOLING_FAILURE_DURATION) {
+    showGameOver("cooling");
+  }
+}
+
+function showGameOver(reason) {
+  if (gameState.isGameOver) return;
+
+  const messages = {
+    overheating: `A hearth stayed at or above ${OVERHEAT_TEMPERATURE}°C for ${OVERHEAT_DURATION} seconds.`,
+    cooling: `All hearths stayed below ${COOLING_FAILURE_TEMPERATURE}°C for ${COOLING_FAILURE_DURATION} seconds.`,
+    plaster: "Your plaster supply is exhausted.",
+  };
+  setBellowsPumping(false);
+  gameState.isGameOver = true;
+  gameState.isRunning = false;
+  gameState.isPaused = false;
+  isDrawing = false;
+  previousPoint = null;
+  chargedNodePuzzle.draggingNodeId = null;
+  startScreen.hidden = true;
+  pauseScreen.hidden = true;
+  gameOverMessage.textContent = `${messages[reason]} Restart to try again.`;
+  gameOverScreen.hidden = false;
+  gameApp.inert = true;
+  gameOverRestartButton.focus();
 }
 
 function renderGame() {
@@ -1057,6 +1131,15 @@ function updatePlasterDrying(deltaTime) {
   );
   const drynessText = getPlasterConditionText();
   if (plasterValue.textContent !== drynessText) plasterValue.textContent = drynessText;
+}
+
+function consumePlaster(area) {
+  gameState.plasterSupply = Math.max(
+    0,
+    gameState.plasterSupply - area * PLASTER_USE_RATE,
+  );
+  plasterSupplyValue.textContent = `${gameState.plasterSupply.toFixed(1)}%`;
+  if (gameState.plasterSupply === 0) showGameOver("plaster");
 }
 
 function findChargedNode(point) {
@@ -1218,6 +1301,7 @@ function startGame() {
   gameState.isPaused = false;
   startScreen.hidden = true;
   pauseScreen.hidden = true;
+  gameOverScreen.hidden = true;
   gameApp.inert = false;
   selectChargedNode(getActiveNodes()[0].id);
   canvas.focus();
@@ -1269,6 +1353,7 @@ function restartGame() {
   gameState.isPaused = false;
   startScreen.hidden = true;
   pauseScreen.hidden = true;
+  gameOverScreen.hidden = true;
   gameApp.inert = false;
   initializeGameState();
   selectChargedNode(getActiveNodes()[0].id);
@@ -1368,6 +1453,7 @@ pauseButton.addEventListener("click", pauseGame);
 restartButton.addEventListener("click", restartGame);
 resumeButton.addEventListener("click", resumeGame);
 pauseRestartButton.addEventListener("click", restartGame);
+gameOverRestartButton.addEventListener("click", restartGame);
 bellowsControl.addEventListener("pointerdown", startBellowsPump);
 bellowsControl.addEventListener("pointerup", () => setBellowsPumping(false));
 bellowsControl.addEventListener("pointercancel", () => setBellowsPumping(false));

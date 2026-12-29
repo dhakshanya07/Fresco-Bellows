@@ -40,6 +40,10 @@
           <output class="status-value" id="plaster-value" aria-live="off">Fresh · 0%</output>
         </div>
         <div class="status-item">
+          <span class="status-label">Plaster supply</span>
+          <output class="status-value" id="plaster-supply-value" aria-live="off">100.0%</output>
+        </div>
+        <div class="status-item">
           <span class="status-label">Pressure</span>
           <output class="status-value" id="plaster-pressure-value" aria-live="off">0%</output>
         </div>
@@ -116,6 +120,7 @@
             <li>Align all three Level 1 nodes to unlock Level 2. Reposition four nodes within 60 seconds; timeout resets the Level 2 puzzle.</li>
             <li>After the Level 2 puzzle, keep Hearth I at 360°C, Hearth II at 305°C, and Hearth III at 245°C for 10 seconds to win. Any hearth falling below target resets hold progress.</li>
             <li>Plaster dries over time; hotter hearths and bellows pressure accelerate drying and make node placement less forgiving.</li>
+            <li>A hearth staying at or above 650°C for 3 seconds, all hearths staying below 80°C for 10 seconds, or exhausting plaster while painting ends the run.</li>
             <li>Press P to pause or resume, and R to restart.</li>
             <li>Use <strong>Clear canvas</strong> to remove your marks and begin again.</li>
           </ul>
@@ -133,6 +138,15 @@
           <button class="play-button" id="resume-game" type="button">Resume</button>
           <button class="clear-button" id="pause-restart-game" type="button" aria-keyshortcuts="R">Restart</button>
         </div>
+      </div>
+    </section>
+
+    <section class="start-screen" id="game-over-screen" hidden role="dialog" aria-modal="true" aria-labelledby="game-over-title">
+      <div class="start-card">
+        <p class="eyebrow">Restoration halted</p>
+        <h2 id="game-over-title">Game over</h2>
+        <p class="start-description" id="game-over-message"></p>
+        <button class="play-button" id="game-over-restart" type="button">Restart game</button>
       </div>
     </section>
   </body>
